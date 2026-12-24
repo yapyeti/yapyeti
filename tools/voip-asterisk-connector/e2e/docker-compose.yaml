@@ -1,0 +1,66 @@
+# On top of ../docker-compose.yaml: a SIP phone registered as 100, a SIP provider with a phone behind it, and a stand-in
+# for Retell. See run.mjs.
+x-phone: &phone
+  build: { context: ./e2e, dockerfile: phone.Dockerfile }
+  image: yapyeti-voip-e2e-phone
+  init: true
+  tmpfs: [/tmp:mode=1777]
+  volumes: ['./e2e/.out/tones:/tones:ro']
+  # When each byte of the recording was written, to compare its silences with the freezes of the machine.
+  entrypoint:
+    - sh
+    - -c
+    - |
+      while sleep 0.1; do echo "$$(date +%s%3N) $$(stat -c %s /tmp/heard.wav)"; done > /tmp/clock 2> /dev/null &
+      exec "$$@"
+    - phone
+
+services:
+  asterisk:
+    environment:
+      RETELL_API_URL: http://retell-api:8080
+      RETELL_SIP_HOST: retell-sip
+
+  # run.mjs presses its keys through /tmp/keys. pjsua leaves when its input ends, hence the second writer.
+  phone:
+    <<: *phone
+    environment: { EXTENSION_PASSWORD: '${EXTENSION_PASSWORD}' }
+    command:
+      - sh
+      - -c
+      - |
+        umask 077
+        echo "--username 100 --password $$EXTENSION_PASSWORD --realm *" > /tmp/phone.cfg
+        mkfifo /tmp/keys
+        tail -f /dev/null > /tmp/keys &
+        pjsua --config-file /tmp/phone.cfg --id sip:100@asterisk --registrar sip:asterisk \
+          --null-audio --ec-tail 0 --no-vad --clock-rate 16000 --auto-answer 180 --log-level 3 \
+          --play-file /tones/phone.wav --auto-play --rec-file /tmp/heard.wav --auto-rec < /tmp/keys
+    depends_on: { asterisk: { condition: service_healthy } }
+
+  # It rings until run.mjs presses its keys, as in `phone`.
+  provider:
+    <<: *phone
+    command:
+      - sh
+      - -c
+      - |
+        mkfifo /tmp/keys
+        tail -f /dev/null > /tmp/keys &
+        pjsua --null-audio --ec-tail 0 --no-vad --clock-rate 16000 --auto-answer 180 --log-level 5 \
+          --play-file /tones/provider.wav --auto-play --rec-file /tmp/heard.wav --auto-rec < /tmp/keys
+
+  retell-sip:
+    <<: *phone
+    command:
+      - sh
+      - -c
+      - |
+        tail -f /dev/null | pjsua --null-audio --ec-tail 0 --no-vad --clock-rate 16000 --auto-answer 200 \
+          --duration 12 --log-level 5 --play-file /tones/agent.wav --auto-play --rec-file /tmp/heard.wav --auto-rec
+
+  retell-api:
+    image: node:24.24.0-alpine3.24@sha256:0a86784c21bbebb1d901d01fcfb06659da580c0d7e81a712d93e4fa2fb3a89f0
+    init: true
+    volumes: ['./e2e/retell-api.mjs:/retell-api.mjs:ro']
+    command: ['node', '/retell-api.mjs']

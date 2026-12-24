@@ -1,0 +1,78 @@
+# Modified by the YapYeti contributors, 2026. Based on Evolution API 2.4.0.
+# Prometheus configuration example for YapYeti
+# Copy this file to prometheus.yml and adjust the settings.
+# The address of Prometheus has to be in METRICS_ALLOWED_IPS: see .env.example.
+
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+rule_files:
+  # - "first_rules.yml"
+  # - "second_rules.yml"
+
+scrape_configs:
+  # YapYeti metrics
+  - job_name: 'yapyeti'
+    static_configs:
+      - targets: ['localhost:8080']  # Adjust to your YapYeti URL
+    
+    # Metrics endpoint path
+    metrics_path: '/metrics'
+    
+    # Scrape interval for this job
+    scrape_interval: 30s
+    
+    # Basic authentication (if METRICS_AUTH_REQUIRED=true)
+    basic_auth:
+      username: 'prometheus'  # Should match METRICS_USER
+      password: ''  # Write the value of METRICS_PASSWORD (openssl rand -hex 32)
+    
+    # Optional: Add custom labels
+    relabel_configs:
+      - source_labels: [__address__]
+        target_label: __param_target
+      - source_labels: [__param_target]
+        target_label: instance
+      - target_label: __address__
+        replacement: localhost:8080  # YapYeti address
+
+# Alerting configuration (optional)
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets:
+          # - alertmanager:9093
+
+# Example alert rules for YapYeti
+# Create a file called alerts.yml with these rules:
+#
+# groups:
+#   - name: yapyeti
+#     rules:
+#       - alert: ApiDown
+#         expr: up{job="yapyeti"} == 0
+#         for: 1m
+#         labels:
+#           severity: critical
+#         annotations:
+#           summary: "YapYeti is down"
+#           description: "YapYeti has been down for more than 1 minute."
+#       
+#       - alert: InstanceDown
+#         expr: evolution_instance_up == 0
+#         for: 2m
+#         labels:
+#           severity: warning
+#         annotations:
+#           summary: "Instance {{ $labels.instance }} is down"
+#           description: "Instance {{ $labels.instance }} has been down for more than 2 minutes."
+#       
+#       - alert: HighInstanceCount
+#         expr: evolution_instances_total > 100
+#         for: 5m
+#         labels:
+#           severity: warning
+#         annotations:
+#           summary: "High number of instances"
+#           description: "YapYeti is managing {{ $value }} instances."

@@ -1,0 +1,24 @@
+// Modified by the YapYeti contributors, 2026. Based on Evolution API 2.4.0.
+export interface ICache {
+  get(key: string): Promise<any>;
+
+  hGet(key: string, field: string): Promise<any>;
+
+  set(key: string, value: any, ttl?: number): void;
+
+  hSet(key: string, field: string, value: any): Promise<void>;
+
+  hGetOrThrow(key: string, field: string): Promise<any>;
+
+  has(key: string): Promise<boolean>;
+
+  keys(appendCriteria?: string): Promise<string[]>;
+
+  delete(key: string | string[]): Promise<number>;
+
+  hDelete(key: string, field: string): Promise<any>;
+
+  hFields(key: string, prefix: string): Promise<string[]>;
+
+  deleteAll(appendCriteria?: string): Promise<number>;
+}

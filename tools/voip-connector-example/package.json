@@ -1,0 +1,13 @@
+{
+  "name": "voip-connector-example",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "main": "connector.mjs",
+  "scripts": {
+    "start": "node connector.mjs"
+  },
+  "dependencies": {
+    "ws": "^8.23.0"
+  }
+}

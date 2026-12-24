@@ -1,0 +1,24 @@
+# Modified by the YapYeti contributors, 2026. Based on Evolution API 2.4.0.
+# For development: the ports listen on this computer only.
+services:
+  rabbitmq:
+    container_name: rabbitmq
+    image: rabbitmq:management
+    environment:
+      - RABBITMQ_DEFAULT_VHOST=default
+      - RABBITMQ_DEFAULT_USER=${RABBITMQ_DEFAULT_USER:?write your own}
+      - RABBITMQ_DEFAULT_PASS=${RABBITMQ_DEFAULT_PASS:?write your own}
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq/
+    ports:
+      - "127.0.0.1:5672:5672"
+      - "127.0.0.1:15672:15672"
+
+volumes:
+  rabbitmq_data:
+
+
+networks:
+  evolution-net:
+    name: evolution-net
+    driver: bridge

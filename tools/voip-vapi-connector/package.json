@@ -1,0 +1,9 @@
+{
+  "name": "yapyeti-voip-vapi-connector",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "connector.mjs",
+  "engines": { "node": ">=22" },
+  "dependencies": { "ws": "^8.23.4" }
+}

@@ -1,0 +1,7 @@
+ALTER TABLE `Instance` ADD COLUMN `sendLimits` JSON, ADD COLUMN `sendWindow` JSON, ADD COLUMN `sendRevision` INTEGER NOT NULL DEFAULT 0, ADD COLUMN `sendStop` VARCHAR(191) NULL;
+CREATE TABLE `InboundPeer` (
+ `instanceId` VARCHAR(191) NOT NULL,
+ `jid` VARCHAR(191) NOT NULL,
+ PRIMARY KEY (`instanceId`,`jid`),
+ FOREIGN KEY (`instanceId`) REFERENCES `Instance`(`id`) ON DELETE CASCADE ON UPDATE CASCADE
+ ) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;

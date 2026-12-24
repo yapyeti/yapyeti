@@ -1,0 +1,1 @@
+{"name":"yapyeti-voip-livekit-bridge","version":"0.1.0","private":true,"type":"module","main":"bridge.mjs","dependencies":{"@livekit/rtc-node":"^1.2.4","livekit-server-sdk":"^2.21.0","ws":"^8.23.4"}}
