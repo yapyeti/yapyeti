@@ -1,0 +1,87 @@
+# Modified by the YapYeti contributors, 2026. Based on Evolution API 2.4.0.
+name: Publish the image
+
+# Only by hand, and only from the tag of a version. The installation builds its own image, so none has to be published.
+# Do not publish an image until THIRD_PARTY_NOTICES.md lists the licenses of what it contains (ffmpeg, libvips and
+# others) and where their source is. That list does not exist yet.
+on:
+  workflow_dispatch:
+
+env:
+  REGISTRY: ghcr.io
+  IMAGE_NAME: ${{ github.repository_owner }}/yapyeti
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-push:
+    name: Build and Push GHCR
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          submodules: recursive
+
+      - name: Check that this is the tag of the version
+        env:
+          REF: ${{ github.ref }}
+        run: |
+          version=$(node -p "require('./package.json').version")
+          if [ "$REF" != "refs/tags/v$version" ]; then
+            echo "::error::Start this on the tag v$version, not on $REF"
+            exit 1
+          fi
+
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@c7c53464625b32c7a7e944ae62b3e17d2b600130 # v3.7.0
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3.12.0
+
+      - name: Log in to GHCR
+        uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3.7.0
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: See if this is the newest version
+        id: newest
+        run: |
+          newest=$(git ls-remote --tags --refs origin 'v*' | sed 's#.*refs/tags/##' | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -n 1)
+          if [ "$newest" = "$GITHUB_REF_NAME" ]; then echo "newest=true"; else echo "newest=false"; fi >> "$GITHUB_OUTPUT"
+
+      - name: Extract metadata
+        id: meta
+        uses: docker/metadata-action@c299e40c65443455700f0fdfc63efafe5b349051 # v5.10.0
+        with:
+          images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
+          flavor: |
+            latest=false
+          tags: |
+            type=raw,value=latest,enable=${{ steps.newest.outputs.newest == 'true' }}
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}},enable=${{ steps.newest.outputs.newest == 'true' }}
+
+      - name: Build and push
+        id: build-and-push
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
+        with:
+          context: .
+          push: true
+          platforms: linux/amd64,linux/arm64
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Image digest
+        env:
+          DIGEST: ${{ steps.build-and-push.outputs.digest }}
+        run: echo "$DIGEST"

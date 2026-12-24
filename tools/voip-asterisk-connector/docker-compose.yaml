@@ -1,0 +1,63 @@
+# Asterisk and its connector: `docker compose up -d --build`. Settings: .env (see .env.example).
+name: yapyeti-voip-asterisk
+
+x-locked: &locked
+  restart: unless-stopped
+  init: true
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ['no-new-privileges:true']
+  logging:
+    options: { max-size: 10m, max-file: '3' }
+
+services:
+  connector:
+    <<: *locked
+    build: .
+    environment:
+      CONNECTOR_TOKEN: ${CONNECTOR_TOKEN:?fill it in .env}
+      ASTERISK_PASSWORD: ${ASTERISK_PASSWORD:?fill it in .env}
+      # For an Asterisk of your own: see docs/voice/asterisk.md.
+      ASTERISK_URL: ${ASTERISK_URL:-}
+      ASTERISK_USER: ${ASTERISK_USER:-}
+      ASTERISK_CONTEXT: ${ASTERISK_CONTEXT:-}
+      PING_INTERVAL_MS: ${PING_INTERVAL_MS:-}
+    ports:
+      - '${CONNECTOR_LISTEN:-127.0.0.1}:8097:8097'
+    depends_on:
+      asterisk: { condition: service_healthy }
+    mem_limit: 256m
+
+  asterisk:
+    <<: *locked
+    build: ./asterisk
+    environment:
+      ASTERISK_PASSWORD: ${ASTERISK_PASSWORD:?fill it in .env}
+      EXTENSION_PASSWORD: ${EXTENSION_PASSWORD:?fill it in .env}
+      WHATSAPP_ROUTE: ${WHATSAPP_ROUTE:-100}
+      SIP_PUBLIC_ADDRESS: ${SIP_PUBLIC_ADDRESS:-}
+      TRUNK_HOST: ${TRUNK_HOST:-}
+      TRUNK_USER: ${TRUNK_USER:-}
+      TRUNK_PASSWORD: ${TRUNK_PASSWORD:-}
+      TRUNK_CALLER_ID: ${TRUNK_CALLER_ID:-}
+      TRUNK_ALLOWED: ${TRUNK_ALLOWED:-}
+      RETELL_API_KEY: ${RETELL_API_KEY:-}
+      RETELL_AGENT_ID: ${RETELL_AGENT_ID:-}
+    # Port 8088 (ARI and call audio) stays inside. Do not publish it.
+    ports:
+      - '${SIP_LISTEN:-127.0.0.1}:5060:5060/udp'
+      - '${SIP_LISTEN:-127.0.0.1}:5060:5060/tcp'
+      - '${RTP_LISTEN:-127.0.0.1}:10000-10039:10000-10039/udp'
+    tmpfs:
+      - /etc/asterisk:uid=100,gid=101,mode=0700
+      - /var/lib/asterisk:uid=100,gid=101,mode=0700
+      - /var/run/asterisk:uid=100,gid=101,mode=0700
+      - /var/spool/asterisk:uid=100,gid=101,mode=0700
+      - /var/log/asterisk:uid=100,gid=101,mode=0700
+      - /tmp
+    healthcheck:
+      test: ['CMD', 'asterisk', '-rx', 'core waitfullybooted']
+      interval: 5s
+      timeout: 4s
+      retries: 12
+    mem_limit: 256m

@@ -1,0 +1,23 @@
+# The Vapi connector: `docker compose up -d --build`. Settings: .env (see .env.example).
+name: yapyeti-voip-vapi
+
+services:
+  connector:
+    build: .
+    restart: unless-stopped
+    init: true
+    stop_grace_period: 20s # to end the calls in Vapi before it stops
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
+    mem_limit: 256m
+    environment:
+      CONNECTOR_TOKEN: ${CONNECTOR_TOKEN:?fill it in .env}
+      VAPI_API_KEY: ${VAPI_API_KEY:?fill it in .env}
+      VAPI_ASSISTANT_ID: ${VAPI_ASSISTANT_ID:?fill it in .env}
+      VAPI_URL: ${VAPI_URL:-}
+      PING_INTERVAL_MS: ${PING_INTERVAL_MS:-}
+    ports:
+      - '${CONNECTOR_LISTEN:-127.0.0.1}:8098:8098'
+    logging:
+      options: { max-size: 10m, max-file: '3' }

@@ -1,0 +1,32 @@
+# Modified by the YapYeti contributors, 2026. Based on Evolution API 2.4.0.
+# For development: the ports listen on this computer only.
+services:
+  minio:
+    container_name: minio
+    image: quay.io/minio/minio
+    networks:
+      - evolution-net
+    command: server /data --console-address ":9001"
+    restart: always
+    ports:
+      - "127.0.0.1:9000:9000"
+      - "127.0.0.1:9001:9001"
+    environment:
+      - MINIO_ROOT_USER=${MINIO_ROOT_USER:?write your own}
+      - MINIO_ROOT_PASSWORD=${MINIO_ROOT_PASSWORD:?write your own, 8 characters or more}
+      - MINIO_BROWSER_REDIRECT_URL=http://localhost:9001
+      - MINIO_SERVER_URL=http://localhost:9000
+    volumes:
+      - minio_data:/data
+    expose:
+      - 9000
+      - 9001
+
+volumes:
+  minio_data:
+
+
+networks:
+  evolution-net:
+    name: evolution-net
+    driver: bridge

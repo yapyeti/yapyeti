@@ -1,0 +1,32 @@
+# Modified by the YapYeti contributors, 2026. Based on Evolution API 2.4.0.
+# PostgreSQL and Redis for `npm run dev:server`, on this computer only.
+#   docker compose -f docker-compose.dev.yaml up -d
+# In .env:
+#   DATABASE_CONNECTION_URI='postgresql://evolution:evolution@localhost:5432/evolution_db?schema=evolution_api'
+#   CACHE_REDIS_URI=redis://localhost:6379/6
+name: evolution-dev
+
+services:
+  postgres:
+    image: postgres:15
+    environment:
+      POSTGRES_DB: evolution_db
+      POSTGRES_USER: evolution
+      POSTGRES_PASSWORD: evolution
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - postgres:/var/lib/postgresql/data
+
+  redis:
+    image: redis:8-alpine
+    # It has the only copy of the keys of the sessions, so it writes them to disk and never drops one to make room.
+    command: redis-server --port 6379 --appendonly yes --maxmemory-policy noeviction
+    ports:
+      - "127.0.0.1:6379:6379"
+    volumes:
+      - redis:/data
+
+volumes:
+  postgres:
+  redis:

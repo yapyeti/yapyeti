@@ -1,0 +1,34 @@
+Evolution API
+Copyright 2026 Evolution Foundation
+
+This product includes software developed by Evolution Foundation
+(https://evolutionfoundation.com.br).
+
+Trademark notice
+"Evolution Foundation", "Evolution" and "Evolution API" are trademarks of
+Evolution Foundation. The Evolution API logo, wordmark, and visual identity
+are governed by the Trademark and Brand Assets Policy included in this
+repository (TRADEMARKS.md).
+
+Third-party attributions
+
+This product includes software derived from CodeChat WhatsApp API
+(https://github.com/code-chat-br/whatsapp-api), originally licensed under MIT.
+The CodeChat project implemented the Baileys library
+(https://github.com/WhiskeySockets/Baileys), which Evolution API also uses for
+its WhatsApp Web integration.
+
+----------------------------------------------------------------------------
+
+YapYeti
+Copyright 2026 YapYeti contributors
+
+YapYeti (https://yapyeti.dev) is a modified version of Evolution API 2.4.0. It
+is not affiliated with, sponsored or endorsed by Evolution Foundation, and
+everything above is kept as Evolution API distributes it. The same LICENSE
+applies, with its additional conditions: whoever runs YapYeti uses Evolution
+API and has to show it. The API says it in GET /, at the top of /docs and in
+its output when it starts.
+
+The licenses of the code of others that this repository contains are in
+THIRD_PARTY_NOTICES.md.

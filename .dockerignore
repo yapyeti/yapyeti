@@ -1,0 +1,21 @@
+# Modified by the YapYeti contributors, 2026. Based on Evolution API 2.4.0.
+.git
+.github
+.husky
+.cursor
+.claude
+.omc
+*Dockerfile*
+*docker-compose*
+**/.env
+**/.env.*
+!.env.example
+*.log
+node_modules
+dist
+instances
+prisma/generated
+prisma/migrations
+test
+docs
+Extras

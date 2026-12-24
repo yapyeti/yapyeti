@@ -1,0 +1,11 @@
+# Only if YapYeti runs in Docker on this machine. Copy this file to docker-compose.override.yaml, which
+# `docker compose` reads by itself: the connector joins the network that YapYeti keeps for connectors each time it is created.
+services:
+  connector:
+    networks: [default, yapyeti]
+
+networks:
+  yapyeti:
+    external: true
+    # From the docker-compose.yaml of YapYeti. Redis and the database are not in it.
+    name: ${EVOLUTION_NETWORK:-yapyeti-connectors}
