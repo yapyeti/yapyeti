@@ -1,9 +1,9 @@
 import { BadRequestException, InternalServerErrorException, NotFoundException } from '@exceptions';
 import { createJid } from '@utils/createJid';
+import { validate } from '@utils/schemaValidator';
 import { voipConnectorSchema, voipLimitsSchema, voipSettingsSchema } from '@validate/voip.schema';
 import type { BinaryNode, WASocket } from 'baileys';
 import { createHash, randomUUID } from 'crypto';
-import { validate } from 'jsonschema';
 import { PassThrough, Readable } from 'stream';
 
 import { BYTES_PER_MS, VoiceOutput } from './agent-voice';

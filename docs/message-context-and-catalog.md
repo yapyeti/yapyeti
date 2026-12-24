@@ -33,6 +33,8 @@ and `forwardingScore`, and `externalAdReply` for an ad or a link preview.
 * Preview images (`jpegThumbnail`, `thumbnail`) are left out: their bytes would make Pusher and SQS drop the text.
 * Integrations that already read quotes now get them for texts too: Chatwoot replies carry `in_reply_to`
   and `in_reply_to_external_id`, and n8n receives `quotedMessage`.
+* Since 3.0.2, photos, audios, videos, documents and the rest have their context in `contextInfo` too. It also stays where
+  WhatsApp puts it, in `message.<type>Message.contextInfo`.
 * Messages stored before this version keep the context they had.
 
 ## Catalog and collections

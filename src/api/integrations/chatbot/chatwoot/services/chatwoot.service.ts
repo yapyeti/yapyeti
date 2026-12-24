@@ -34,6 +34,7 @@ import { Chatwoot as ChatwootModel, Contact as ContactModel, Message as MessageM
 import { protectChatwootSdk } from '@utils/chatwootSdkHttp';
 import i18next from '@utils/i18n';
 import { jsonPath } from '@utils/jsonPath';
+import { singleStrike } from '@utils/markedText';
 import { messageOfId } from '@utils/messageOfId';
 import { mysqlKeyIs } from '@utils/mysqlMessageKey';
 import { isOneRefused } from '@utils/oneRefused';
@@ -1798,11 +1799,12 @@ export class ChatwootService {
         body.conversation.meta.sender?.identifier || body.conversation.meta.sender?.phone_number.replace('+', '');
       // Chatwoot to Whatsapp
       const messageReceived = body.content
-        ? body.content
-            .replaceAll(/(?<!\*)\*((?!\s)([^\n*]+?)(?<!\s))\*(?!\*)/g, '_$1_') // Substitui * por _
-            .replaceAll(/\*{2}((?!\s)([^\n*]+?)(?<!\s))\*{2}/g, '*$1*') // Substitui ** por *
-            .replaceAll(/~{2}((?!\s)([^\n*]+?)(?<!\s))~{2}/g, '~$1~') // Substitui ~~ por ~
-            .replaceAll(/(?<!`)`((?!\s)([^`*]+?)(?<!\s))`(?!`)/g, '```$1```') // Substitui ` por ```
+        ? singleStrike(
+            body.content
+              .replaceAll(/(?<!\*)\*((?!\s)([^\n*]+?)(?<!\s))\*(?!\*)/g, '_$1_') // Substitui * por _
+              .replaceAll(/\*{2}((?!\s)([^\n*]+?)(?<!\s))\*{2}/g, '*$1*'), // Substitui ** por *
+          ) // Substitui ~~ por ~
+            .replace(/(?<!`)`((?!\s)([^`*]+?)(?<!\s))`(?!`)/g, '```$1```') // Substitui ` por ```
         : body.content;
 
       const senderName = body?.conversation?.messages[0]?.sender?.available_name || body?.sender?.name;
@@ -2239,8 +2241,8 @@ export class ChatwootService {
    * The ad that a contact answers with a text of Baileys. The preview of a link comes in the same place, also in what
    * other bots write: only an ad says which one it is.
    */
-  private adOfText({ key, contextInfo }: any) {
-    if (key?.fromMe || key?.remoteJid?.endsWith('@g.us')) return undefined;
+  private adOfText({ key, message, contextInfo }: any) {
+    if (!message?.conversation || key?.fromMe || key?.remoteJid?.endsWith('@g.us')) return undefined;
     const reply = contextInfo?.externalAdReply;
     return reply?.sourceId || reply?.sourceType || reply?.ctwaClid ? reply : undefined;
   }

@@ -28,9 +28,9 @@ describe('the packages that are installed', () => {
     ['parse5', '8.1.1'],
     ['js-yaml', '4.3.2'],
     ['es-toolkit', '1.53.1'],
-    ['tinypool', '2.1.2'],
     ['tmp', '0.2.6'],
-    ['vitest', '3.2.6'],
+    ['vitest', '4.1.12'],
+    ['@vitest/mocker', '4.1.12'],
   ])('no copy of %s is earlier than %s', (name, least) => {
     const versions = copiesOf(name).map(([, { version }]) => version);
 

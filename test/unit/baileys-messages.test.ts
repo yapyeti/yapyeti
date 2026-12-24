@@ -221,6 +221,69 @@ describe('BaileysStartupService.prepareMessage with the context of a text', () =
   });
 });
 
+describe('BaileysStartupService.prepareMessage with the context of a file', () => {
+  const author = ['5511', '900000002'].join('') + '@s.whatsapp.net';
+  const context = { mentionedJid: [author], stanzaId: 'ORIGINAL1', participant: author, isForwarded: true };
+  const prepare = (message: object) =>
+    fakeService(BaileysStartupService.prototype).prepareMessage({
+      key: { id: 'FILE1', remoteJid, fromMe: false },
+      message,
+      messageTimestamp: 1_700_000_000,
+    });
+
+  it.each([
+    'imageMessage',
+    'videoMessage',
+    'ptvMessage',
+    'documentMessage',
+    'audioMessage',
+    'stickerMessage',
+    'locationMessage',
+    'contactMessage',
+    'pollCreationMessageV3',
+  ])('repeats the context of %s in contextInfo, as 2.3.7 did, and leaves it in its place too', (type) => {
+    const raw = prepare({ [type]: { contextInfo: context } });
+
+    expect(raw.contextInfo).toEqual(context);
+    expect(raw.message[type].contextInfo).toEqual(context);
+    expect(raw.messageType).toBe(type);
+  });
+
+  it('repeats the context of a document with a caption', () => {
+    const documentMessage = { caption: 'factura', contextInfo: context };
+    const raw = prepare({ documentWithCaptionMessage: { message: { documentMessage } } });
+
+    expect(raw.contextInfo).toEqual(context);
+  });
+
+  it('repeats the context of a photo in a chat with disappearing messages', () => {
+    const raw = prepare({ ephemeralMessage: { message: { imageMessage: { contextInfo: context } } } });
+
+    expect(raw.contextInfo).toEqual(context);
+  });
+
+  it('keeps the message secret, which votes and edits need, next to the context of a photo', () => {
+    const raw = prepare({
+      imageMessage: { contextInfo: context },
+      messageContextInfo: { messageSecret: 'c2VjcmV0' },
+    });
+
+    expect(raw.contextInfo).toEqual({ ...context, messageSecret: 'c2VjcmV0' });
+  });
+
+  it('gives the quoted text of a photo as in a text, without the preview bytes', () => {
+    const quoted = { extendedTextMessage: { text: '¿vienes?', jpegThumbnail: Buffer.alloc(5_000) } };
+    const raw = prepare({ imageMessage: { contextInfo: { stanzaId: 'ORIGINAL1', quotedMessage: quoted } } });
+
+    expect(raw.contextInfo).toEqual({ stanzaId: 'ORIGINAL1', quotedMessage: { conversation: '¿vienes?' } });
+    expect(raw.message.imageMessage.contextInfo.quotedMessage.extendedTextMessage.text).toBe('¿vienes?');
+  });
+
+  it('leaves contextInfo empty for a photo without context', () => {
+    expect(prepare({ imageMessage: { caption: 'hola' } }).contextInfo).toBeUndefined();
+  });
+});
+
 describe('BaileysStartupService.fetchMessages sender name', () => {
   it('names a sender without pushName after the sender, not after the author of the quote', async () => {
     const service = fakeService(BaileysStartupService.prototype);

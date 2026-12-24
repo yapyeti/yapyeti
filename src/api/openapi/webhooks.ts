@@ -59,7 +59,7 @@ export const webhooks = {
       summary: 'What your URL receives',
       description: `The server sends this POST to the URL of \`POST /webhook/set/{instanceName}\`, once per event. This is the one of a message that arrives.
 
-\`data.key.remoteJid\` is the chat, \`data.key.fromMe\` says whether the account itself wrote it, and \`data.messageType\` names the part of \`data.message\` that has the content. A plain text comes in \`data.message.conversation\`, also when it is a reply or has a link. What a text replies to is in \`data.contextInfo\`: \`stanzaId\` is the id of that message and, in WhatsApp Web instances, \`quotedMessage\` is its content.
+\`data.key.remoteJid\` is the chat, \`data.key.fromMe\` says whether the account itself wrote it, and \`data.messageType\` names the part of \`data.message\` that has the content. A plain text comes in \`data.message.conversation\`, also when it is a reply or has a link. What a message replies to, a text or a file, is in \`data.contextInfo\`: \`stanzaId\` is the id of that message and, in WhatsApp Web instances, \`quotedMessage\` is its content.
 
 In the official API, a pressed button has \`interactiveMessage\` or \`buttonMessage\` as \`data.messageType\`, and its text is in \`data.message.conversation\`.
 

@@ -286,10 +286,10 @@ and `/server/ok`. If something watched those two, use `GET /`.
 **Receiving:**
 
 - `date_time` is in UTC. It was the local time of the server, although it ended in `Z`.
-- Coming from 2.3.x, the quotes and mentions of photos, audios, videos and documents are no longer in `data.contextInfo`:
-  read them in `data.message.<type>Message.contextInfo`. In texts nothing changes.
+- Coming from 2.3.x to 3.0.0 or 3.0.1, the quotes and mentions of photos, audios, videos and documents are only in
+  `data.message.<type>Message.contextInfo`. Since 3.0.2 they are also in `data.contextInfo`, as before.
 - Coming from 2.3.x, a message of a chat with disappearing messages comes without the `ephemeralMessage` around it.
-- The `User-Agent` of the webhooks is `YapYeti-Webhook/3.0.1`.
+- The `User-Agent` of the webhooks is `YapYeti-Webhook/3.0.2`.
 
 **Your data:** the memory of checked numbers (`IsOnWhatsapp`) starts empty, and fills up again with use. A copy of an API key
 that the sessions of the bots kept is deleted; nothing read it.

@@ -37,3 +37,25 @@ export function field(text: string, name: string): string | undefined {
     at = text.indexOf(mark, end);
   }
 }
+
+/**
+ * `~~text~~` with one mark on each side, in one pass. The same as replacing /~~((?!\s)[^\n*]+?(?<!\s))~~/g.
+ */
+export function singleStrike(text: string): string {
+  return text.replace(/[^\n*]+/g, (piece) => {
+    const open = /~~(?=\S)/g;
+    const close = /(?<!\s)~~/g;
+    let done = '';
+    let from = 0;
+    for (let start = open.exec(piece); start; start = open.exec(piece)) {
+      // There is at least one character inside.
+      close.lastIndex = start.index + 3;
+      const end = close.exec(piece);
+      // If nothing closes this one, nothing closes the ones behind it either.
+      if (!end) break;
+      done += `${piece.slice(from, start.index)}~${piece.slice(start.index + 2, end.index)}~`;
+      open.lastIndex = from = end.index + 2;
+    }
+    return done + piece.slice(from);
+  });
+}

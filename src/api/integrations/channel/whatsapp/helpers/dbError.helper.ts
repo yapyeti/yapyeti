@@ -11,6 +11,9 @@ export const HISTORY_FAILURES_LOGGED = 5;
 /** Failed saves in a row before prefiltering rows missing the required message type. */
 export const HISTORY_MAX_FAILURES_IN_A_ROW = 20;
 
+/** What is read of the last line of an error to mask it. More than what is kept, because masking makes it shorter. */
+const MAX_MASKED = 10_000;
+
 /** What the driver adapter reports inside a failed raw query, which always carries the code P2010. */
 const DOWN_KINDS = new Set(['ConnectionClosed', 'DatabaseNotReachable', 'SocketTimeout']);
 /** The MySQL driver reports its own numbers: closed socket, timeouts and a pool without connections. */
@@ -59,12 +62,13 @@ export function isDatabaseUnavailable(error: unknown): boolean {
  */
 export function shortErrorReason(error: unknown): string {
   const e = error as { name?: string; code?: string; message?: string } | undefined;
-  const lines = String(e?.message ?? error ?? '')
-    .split('\n')
-    .map((line) => line.trim())
-    .filter(Boolean);
-  const reason = (lines[lines.length - 1] ?? '')
-    .replace(/\S+@\S+/g, '<jid>')
+  const text = String(e?.message ?? error ?? '').trimEnd();
+  const line = text.slice(text.lastIndexOf('\n') + 1).trimStart();
+  // Of a long line only the start is looked at, and word by word: the thread that does it is the one of every instance.
+  // The word that the limit cuts is left out, because half an address or half a number would not be masked.
+  const start = line.length > MAX_MASKED ? line.slice(0, MAX_MASKED).replace(/(?<!\S)\S+$/, '…') : line;
+  const reason = start
+    .replace(/\S+/g, (word) => (/.@./.test(word) ? '<jid>' : word))
     .replace(/\d{6,}/g, '<number>')
     .slice(0, 160);
   const kind = [e?.name, e?.code].filter(Boolean).join(' ') || 'Error';

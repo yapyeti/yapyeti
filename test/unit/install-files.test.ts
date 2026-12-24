@@ -267,7 +267,7 @@ describe('who gets the notices of the people that use it', () => {
 
     expect({ name, version, license }).toEqual({
       name: 'yapyeti',
-      version: '3.0.1',
+      version: '3.0.2',
       license: 'SEE LICENSE IN LICENSE',
     });
     expect(lock).toMatchObject({ name, version, packages: { '': { name, version, license } } });

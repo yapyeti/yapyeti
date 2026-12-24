@@ -43,7 +43,7 @@ describe('API integration (Baileys, no WhatsApp login)', () => {
     expect(res.json).toMatchObject({
       message: 'Welcome to YapYeti, it is working!',
       notice: 'This system uses Evolution API',
-      version: '3.0.1',
+      version: '3.0.2',
       compatibleWith: 'Evolution API 2.4.0',
     });
   });

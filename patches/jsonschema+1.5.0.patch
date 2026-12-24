@@ -1,0 +1,13 @@
+diff --git a/node_modules/jsonschema/lib/helpers.js b/node_modules/jsonschema/lib/helpers.js
+index 239eb19..53ac00c 100644
+--- a/node_modules/jsonschema/lib/helpers.js
++++ b/node_modules/jsonschema/lib/helpers.js
+@@ -65,7 +65,7 @@ ValidatorResult.prototype.importErrors = function importErrors(res) {
+   if (typeof res == 'string' || (res && res.validatorType)) {
+     this.addError(res);
+   } else if (res && res.errors) {
+-    this.errors = this.errors.concat(res.errors);
++    for (const error of res.errors) this.errors.push(error);
+   }
+ };
+ 

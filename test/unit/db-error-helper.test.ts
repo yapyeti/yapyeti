@@ -55,6 +55,26 @@ describe('shortErrorReason', () => {
     expect(shortErrorReason('plain text')).toBe('Error: plain text');
     expect(shortErrorReason(new Error('x'.repeat(500)))).toBe('Error: ' + 'x'.repeat(160));
   });
+
+  it('reads the last line that says something', () => {
+    expect(shortErrorReason(new Error('first\n\n  the last one \r\n \n'))).toBe('Error: the last one');
+    expect(shortErrorReason(new Error(' \n '))).toBe('Error');
+  });
+
+  it('masks what is inside a very long text', () => {
+    const long = `34600000000@s.whatsapp.net:1, 34600000000 @ a@ @b ${'word '.repeat(20_000)}`;
+
+    expect(shortErrorReason(new Error(long))).toBe(
+      `Error: ${`<jid> <number> @ a@ @b ${'word '.repeat(40)}`.slice(0, 160)}`,
+    );
+  });
+
+  it('leaves out what is cut in a very long text, because it could not be masked', () => {
+    const address = `{"text":"private${'x'.repeat(10_000)}","jid":"34600000000@s.whatsapp.net"}`;
+    expect(shortErrorReason(new Error(`refused ${address}`))).toBe('Error: refused …');
+    expect(shortErrorReason(new Error(address))).toBe('Error: …');
+    expect(shortErrorReason(new Error(`${'9'.repeat(9_994)} 34600000000 end`))).toBe('Error: <number> …');
+  });
 });
 
 it.each([45009, 45012, 45013, 45026, 45028])('takes the MySQL driver error %i for a database that is down', (code) => {

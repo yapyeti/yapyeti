@@ -3110,10 +3110,10 @@ export class BaileysStartupService extends ChannelStartupService {
 
     const keyAny = key as any;
     if (keyAny.remoteJid) {
-      keyAny.remoteJid = keyAny.remoteJid.replace(/:.*$/, '');
+      keyAny.remoteJid = keyAny.remoteJid.split(':', 1)[0];
     }
     if (keyAny.participant) {
-      keyAny.participant = keyAny.participant.replace(/:.*$/, '');
+      keyAny.participant = keyAny.participant.split(':', 1)[0];
     }
 
     const normalizedRemoteJid = keyAny.remoteJid;
@@ -7161,6 +7161,12 @@ export class BaileysStartupService extends ChannelStartupService {
     return failed;
   }
 
+  /** Copies the context of the content into the one of the message, whose own fields win. */
+  private liftContext(messageRaw: any, content: any) {
+    const context = withoutPreviewImages(content?.contextInfo);
+    if (context) messageRaw.contextInfo = { ...context, ...messageRaw.contextInfo };
+  }
+
   private prepareMessage(message: WAMessage): Message {
     const keyAny = message.key as any;
 
@@ -7169,8 +7175,8 @@ export class BaileysStartupService extends ChannelStartupService {
     const messageRaw: any = {
       key: {
         ...message.key,
-        remoteJid: keyAny.remoteJid?.replace(/:.*$/, ''),
-        participant: keyAny.participant?.replace(/:.*$/, ''),
+        remoteJid: keyAny.remoteJid?.split(':', 1)[0],
+        participant: keyAny.participant?.split(':', 1)[0],
       },
       pushName:
         message.pushName ||
@@ -7196,8 +7202,7 @@ export class BaileysStartupService extends ChannelStartupService {
 
     if (messageRaw.message.extendedTextMessage) {
       // The text envelope is dropped below: its quote, mentions, forward mark and ad origin move up here.
-      const textContext = withoutPreviewImages(messageRaw.message.extendedTextMessage.contextInfo);
-      if (textContext) messageRaw.contextInfo = { ...textContext, ...messageRaw.contextInfo };
+      this.liftContext(messageRaw, messageRaw.message.extendedTextMessage);
       messageRaw.messageType = 'conversation';
       messageRaw.message.conversation = messageRaw.message.extendedTextMessage.text;
       delete messageRaw.message.extendedTextMessage;
@@ -7208,6 +7213,9 @@ export class BaileysStartupService extends ChannelStartupService {
       messageRaw.message.documentMessage = messageRaw.message.documentWithCaptionMessage.message.documentMessage;
       delete messageRaw.message.documentWithCaptionMessage;
     }
+
+    // Photos, audios and the rest keep their own context too: 2.3.7 repeated it here, and programs read it here.
+    this.liftContext(messageRaw, messageRaw.message[messageRaw.messageType]);
 
     const quotedMessage = messageRaw?.contextInfo?.quotedMessage;
     if (quotedMessage) {

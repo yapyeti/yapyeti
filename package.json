@@ -1,6 +1,6 @@
 {
   "name": "yapyeti",
-  "version": "3.0.1",
+  "version": "3.0.2",
   "private": true,
   "description": "REST API for WhatsApp, based on Evolution API",
   "main": "./dist/main.js",
@@ -87,9 +87,6 @@
     },
     "eslint": {
       "minimatch": "^11.0.8"
-    },
-    "vitest": {
-      "tinypool": "^2.1.2"
     }
   },
   "dependencies": {
@@ -186,6 +183,6 @@
     "tsx": "^4.22.4",
     "typescript": "^6.0.3",
     "typescript-eslint": "^8.60.1",
-    "vitest": "3.2.7"
+    "vitest": "4.1.12"
   }
 }

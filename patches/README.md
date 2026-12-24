@@ -34,3 +34,6 @@ both fixes: `test/integration/whatsapp-features.integration.test.ts` covers them
 The query-string 7.1.3 patch, of one line, lets it load decode-uri-component 0.5.1, which has the fix of a security
 notice and is an ES module. The client of S3 (`minio`) uses it to write addresses. `test/unit/s3-addresses.test.ts`
 covers it. Remove it together with its override in `package.json`.
+
+The jsonschema 1.5.0 patch, of one line, adds the errors of each item to the list instead of copying the list each time.
+The errors are the same. Remove it when a release does the same.

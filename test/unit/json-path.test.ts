@@ -7,8 +7,9 @@ import { ChannelStartupService } from '@api/services/channel.service';
 import { configService } from '@config/env.config';
 import { jsonPath } from '@utils/jsonPath';
 
+const get = configService.get.bind(configService);
+
 const asProvider = (provider: string) => {
-  const get = configService.get.bind(configService);
   vi.spyOn(configService, 'get').mockImplementation((key: any) =>
     key === 'DATABASE' ? { ...get(key), PROVIDER: provider } : get(key),
   );

@@ -667,6 +667,8 @@ describe('ChatwootService.markMessageAsFailed', () => {
 });
 
 describe('ChatwootService.eventWhatsapp for a text that quotes another message', () => {
+  afterEach(() => vi.restoreAllMocks());
+
   it('looks the quoted message up only among the messages of the same instance', async () => {
     const { service } = buildService();
     vi.spyOn(service, 'createConversation').mockResolvedValue(null);
@@ -845,6 +847,29 @@ describe('ChatwootService.eventWhatsapp for a message from a WhatsApp ad', () =>
     expect(download).not.toHaveBeenCalled();
     expect(sendData).not.toHaveBeenCalled();
     expect(createMessage.mock.calls[0][2]).toBe('https://shop.example');
+  });
+
+  it('leaves a contact card that answers an ad as the card it is', async () => {
+    const { service, createMessage, sendData } = adService();
+    const download = vi.spyOn(axios, 'get');
+    const channel: any = Object.create(BaileysStartupService.prototype);
+    Object.assign(channel, { instance: {}, instanceId: instance.instanceId });
+    const vcard = 'BEGIN:VCARD\nVERSION:3.0\nFN:Ana\nEND:VCARD';
+    const card = channel.prepareMessage({
+      key: adMessage.key,
+      pushName: 'Maria',
+      messageTimestamp: 1_700_000_000,
+      message: proto.Message.fromObject({
+        contactMessage: { displayName: 'Ana', vcard, contextInfo: { externalAdReply } },
+      }),
+    });
+
+    await service.eventWhatsapp('messages.upsert', instance, card);
+
+    expect(card.contextInfo.externalAdReply.title).toBe(externalAdReply.title);
+    expect(download).not.toHaveBeenCalled();
+    expect(sendData).not.toHaveBeenCalled();
+    expect(createMessage.mock.calls[0][2]).toContain('Ana');
   });
 
   it('names who writes in a group, also when the text brings an ad', async () => {

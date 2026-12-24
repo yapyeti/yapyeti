@@ -179,7 +179,12 @@ export const recordedAnswers: Record<string, unknown> = {
     source: 'web',
     instanceId: '00000000-0000-4000-8000-000000000001',
     status: 'PENDING',
-    contextInfo: {},
+    contextInfo: {
+      mentionedJid: [],
+      groupMentions: [],
+      ephemeralSettingTimestamp: { low: 1700000000, high: 0, unsigned: false },
+      disappearingMode: { initiator: 0 },
+    },
   },
   'POST /message/sendAlbum/:instanceName': {
     album: { remoteJid: '15550100001@s.whatsapp.net', fromMe: true, id: '3EB0C5A277F7F9B6C599' },
@@ -300,7 +305,15 @@ export const recordedAnswers: Record<string, unknown> = {
     source: 'web',
     instanceId: '00000000-0000-4000-8000-000000000001',
     status: 'PENDING',
-    contextInfo: {},
+    contextInfo: {
+      mentionedJid: [],
+      groupMentions: [],
+      statusAttributions: [],
+      experienceIds: [],
+      sourceExperienceIds: [],
+      ephemeralSettingTimestamp: { low: 1700000000, high: 0, unsigned: false },
+      disappearingMode: { initiator: 0 },
+    },
   },
   'POST /message/sendLocation/:instanceName': {
     key: { remoteJid: '15550100001@s.whatsapp.net', fromMe: true, id: '3EB0C5A277F7F9B6C599' },
@@ -324,7 +337,12 @@ export const recordedAnswers: Record<string, unknown> = {
     source: 'web',
     instanceId: '00000000-0000-4000-8000-000000000001',
     status: 'PENDING',
-    contextInfo: {},
+    contextInfo: {
+      mentionedJid: [],
+      groupMentions: [],
+      ephemeralSettingTimestamp: { low: 1700000000, high: 0, unsigned: false },
+      disappearingMode: { initiator: 0 },
+    },
   },
   'POST /message/sendContact/:instanceName': {
     key: { remoteJid: '15550100001@s.whatsapp.net', fromMe: true, id: '3EB0C5A277F7F9B6C599' },
@@ -347,7 +365,12 @@ export const recordedAnswers: Record<string, unknown> = {
     source: 'web',
     instanceId: '00000000-0000-4000-8000-000000000001',
     status: 'PENDING',
-    contextInfo: {},
+    contextInfo: {
+      mentionedJid: [],
+      groupMentions: [],
+      ephemeralSettingTimestamp: { low: 1700000000, high: 0, unsigned: false },
+      disappearingMode: { initiator: 0 },
+    },
   },
   'POST /message/sendReaction/:instanceName': {
     key: { remoteJid: '15550100001@s.whatsapp.net', fromMe: true, id: '3EB0C5A277F7F9B6C599' },
@@ -387,7 +410,12 @@ export const recordedAnswers: Record<string, unknown> = {
     source: 'web',
     instanceId: '00000000-0000-4000-8000-000000000001',
     status: 'PENDING',
-    contextInfo: {},
+    contextInfo: {
+      mentionedJid: [],
+      groupMentions: [],
+      ephemeralSettingTimestamp: { low: 1700000000, high: 0, unsigned: false },
+      disappearingMode: { initiator: 0 },
+    },
   },
   'POST /message/sendList/:instanceName': {
     key: {

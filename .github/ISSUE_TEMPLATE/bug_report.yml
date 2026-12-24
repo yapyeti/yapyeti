@@ -62,7 +62,7 @@ body:
       value: |
         - OS: [e.g. Ubuntu 24.04, Windows 11, macOS 15]
         - Docker or Node.js version: [e.g. Docker, 24.24.0]
-        - YapYeti version, from `GET /`: [e.g. 3.0.1]
+        - YapYeti version, from `GET /`: [e.g. 3.0.2]
         - Database: [e.g. PostgreSQL 15, MySQL 8.0]
         - Connection type: [e.g. Baileys, WhatsApp Business API]
     validations:

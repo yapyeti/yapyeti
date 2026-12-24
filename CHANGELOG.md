@@ -1,5 +1,15 @@
 <!-- Modified by the YapYeti contributors, 2026. Based on Evolution API 2.4.0. -->
 
+# 3.0.2
+
+**Update to this version**: it has a security fix, the first of the list. It has no new settings and no migration.
+
+### Fixed
+
+- **Some texts that come from outside no longer keep the server busy.** With one of them, the API could stop answering, to every instance, for as long as it took to read it. No message, key or setting was exposed or changed.
+- **Checking what a request brings takes less**, and the other instances do not wait for it. Ordinary requests get the same answer.
+- **The quote, the mentions and the forwarded mark of photos, audios, videos, documents and the rest come again in `data.contextInfo`**, as in 2.3.7 and as those of the texts. A program that looked there for who is mentioned in the caption of a photo did not see it, and gave no error. They are still in `data.message.<type>Message.contextInfo` too, and nothing is removed. The same goes for the answer of a send and for `POST /chat/findMessages`, in the messages stored from now on. In Chatwoot, a file that answers a message shows which one. The preview images are left out, as in the texts.
+
 # 3.0.1
 
 ### Fixed
@@ -249,7 +259,7 @@ Coming from Evolution API, follow [the guide](docs/from-evolution-api.md): it ha
 - **Failures of `GET /instance/connect` and `POST /instance/restart`.** A program that read `error: true` in a `200` has to look at the status. The reason is in `response.message`, and it was in `message`. After a `424`, read it and do what it says: do not repeat `connect` in a loop, which opens a connection each time on an account that WhatsApp may have stopped. The errors webhook gets these failures too, as those of the other routes.
 - **Checks of `/webhook/meta` and `/webhook/evohub`.** A monitor that calls them without the token and expects a `200` has to send `hub.verify_token`, or accept the `403`.
 - **Errors in the log.** With `WEBHOOK_EVENTS_ERRORS=true`, a program that reads those notices in the log (`event: 'error'`) has to read what the errors webhook gets.
-- **Quotes and mentions, coming from 2.3.x.** Those of photos, audios, videos and documents are no longer in `data.contextInfo`, but in `data.message.<type>Message.contextInfo`. In texts nothing changes. The messages of a chat with disappearing messages come without the `ephemeralMessage` around them. 2.4.0 already did it like this.
+- **Quotes and mentions, coming from 2.3.x.** In 3.0.0 and 3.0.1, those of photos, audios, videos and documents are only in `data.message.<type>Message.contextInfo`; since 3.0.2 they are also in `data.contextInfo`, as in 2.3.7. In texts nothing changes. The messages of a chat with disappearing messages come without the `ephemeralMessage` around them. 2.4.0 already did it like this.
 - **Mentions that now notify.** `mentionsEveryOne`, `everyOne` and `mentioned` count in every send. If your program sends them without meaning to in audios, polls or buttons, remove them: everybody in the group gets the notice.
 - **Answers that change their code.** A message that Meta refuses answers `400`, not `201`. `/typebot/start` answers `400` if the flow does not start, and so does `template/find` if Meta refuses the request. In the bots, a wrong request answers `400` and an id that does not exist, `404`, instead of `500`.
 - **`archiveChat` when unarchiving** answers `archived: false`. Before, it said `true` in both cases.
