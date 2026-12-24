@@ -1,0 +1,105 @@
+# Modified by the YapYeti contributors, 2026. Based on Evolution API 2.4.0.
+# Builds and runs this repository: it does not download a ready-made image of the API.
+# See "Docker" in README.md. After a git pull: docker compose up -d --build
+services:
+  api:
+    container_name: yapyeti_api
+    build:
+      context: .
+      args:
+        # The client of the database goes inside the image: after changing it in .env, build again.
+        DATABASE_PROVIDER: ${DATABASE_PROVIDER:-postgresql}
+    restart: always
+    depends_on:
+      evolution-postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - evolution_instances:/evolution/instances
+      - evolution_recordings:/evolution/recordings
+    networks:
+      # The earlier names of the containers are still addresses in this network.
+      evolution-net:
+        aliases:
+          - evolution_api
+      connectors:
+    env_file:
+      - .env
+    environment:
+      AUTHENTICATION_API_KEY: ${AUTHENTICATION_API_KEY:?write your own in .env, for example the output of openssl rand -hex 32}
+      # The same as in the build: an empty one in .env does not start.
+      DATABASE_PROVIDER: ${DATABASE_PROVIDER:-postgresql}
+      # The services of this file, unless .env names others.
+      DATABASE_CONNECTION_URI: ${DATABASE_CONNECTION_URI:-postgresql://${POSTGRES_USERNAME:-evolution}:${POSTGRES_PASSWORD}@evolution-postgres:5432/${POSTGRES_DATABASE:-evolution_db}?schema=evolution_api}
+      CACHE_REDIS_URI: ${CACHE_REDIS_URI:-redis://evolution-redis:6379/6}
+      # In its volume, unless .env names another folder.
+      VOIP_RECORDINGS_DIR: ${VOIP_RECORDINGS_DIR:-/evolution/recordings}
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    healthcheck:
+      # The second one is for SERVER_TYPE=https.
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8080/ || wget -q --no-check-certificate -O /dev/null https://127.0.0.1:8080/"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 90s
+
+  redis:
+    container_name: yapyeti_redis
+    image: redis:8-alpine
+    restart: always
+    command: redis-server --port 6379 --appendonly yes
+    volumes:
+      - evolution_redis:/data
+    networks:
+      evolution-net:
+        aliases:
+          - evolution-redis
+          - evolution_redis
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  # Neither the database nor Redis publishes a port: only the containers of this network reach them.
+  evolution-postgres:
+    container_name: yapyeti_postgres
+    image: postgres:15
+    restart: always
+    command: postgres -c max_connections=1000
+    environment:
+      POSTGRES_DB: ${POSTGRES_DATABASE:-evolution_db}
+      POSTGRES_USER: ${POSTGRES_USERNAME:-evolution}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?write your own in .env, only letters and digits, for example the output of openssl rand -hex 32}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      evolution-net:
+        aliases:
+          - evolution_postgres
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -q -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  evolution_instances:
+  evolution_recordings:
+  evolution_redis:
+  postgres_data:
+
+networks:
+  evolution-net:
+    name: evolution-net
+    driver: bridge
+  # For the voice connectors of tools/. They reach the API, and neither the database nor Redis.
+  connectors:
+    name: yapyeti-connectors
+    driver: bridge

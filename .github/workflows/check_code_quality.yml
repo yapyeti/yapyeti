@@ -1,0 +1,55 @@
+# Modified by the YapYeti contributors, 2026. Based on Evolution API 2.4.0.
+name: Check Code Quality
+
+on:
+  pull_request:
+    branches: [ main ]
+  push:
+    branches: [ main ]
+
+permissions:
+  contents: read
+
+jobs:
+  check-lint-and-build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+    - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      with:
+        submodules: recursive
+
+    - name: Install Node
+      uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+      with:
+        node-version: 24.x
+
+    - name: Cache node modules
+      uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+      with:
+        path: ~/.npm
+        key: ${{ runner.os }}-node-${{ hashFiles('**/package-lock.json') }}
+        restore-keys: |
+          ${{ runner.os }}-node-
+
+    - name: Install packages
+      run: npm ci
+    
+    - name: Check linting
+      run: npm run lint:check
+
+    - name: Generate Prisma client
+      run: npm run db:generate
+      env:
+        # prisma.config.ts resolves datasource.url from this variable when the Prisma CLI
+        # loads, and there is no .env on the runner. `prisma generate` never opens a
+        # connection, so any syntactically valid URI works.
+        DATABASE_PROVIDER: postgresql
+        DATABASE_CONNECTION_URI: postgresql://user:pass@localhost:5432/evolution?schema=public
+
+    - name: Check build
+      run: npm run build
+      env:
+        # Same heap as the Dockerfile build: the minified tsup bundle can exceed the default limit.
+        NODE_OPTIONS: --max-old-space-size=4096

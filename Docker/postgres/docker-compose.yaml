@@ -1,0 +1,42 @@
+# Modified by the YapYeti contributors, 2026. Based on Evolution API 2.4.0.
+# For development: the ports listen on this computer only.
+services:
+  postgres:
+    container_name: postgres
+    image: postgres:15
+    networks:
+      - evolution-net
+    command: ["postgres", "-c", "max_connections=1000"]
+    restart: always
+    ports:
+      - "127.0.0.1:5432:5432"
+    environment:
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:?write your own}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    expose:
+      - 5432
+
+  pgadmin:
+    image: dpage/pgadmin4:latest
+    networks:
+      - evolution-net
+    environment:
+      - PGADMIN_DEFAULT_EMAIL=${PGADMIN_DEFAULT_EMAIL:?write your own}
+      - PGADMIN_DEFAULT_PASSWORD=${PGADMIN_DEFAULT_PASSWORD:?write your own}
+    volumes:
+      - pgadmin_data:/var/lib/pgadmin
+    ports:
+      - "127.0.0.1:4000:80"
+    links:
+      - postgres
+
+volumes:
+  postgres_data:
+  pgadmin_data:
+
+
+networks:
+  evolution-net:
+    name: evolution-net
+    driver: bridge

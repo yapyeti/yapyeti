@@ -1,0 +1,29 @@
+diff --git a/node_modules/baileys-voip/dist/baileys-host.js b/node_modules/baileys-voip/dist/baileys-host.js
+--- a/node_modules/baileys-voip/dist/baileys-host.js
++++ b/node_modules/baileys-voip/dist/baileys-host.js
+@@ -70,23 +70,8 @@
+             const lid = await lidMapping.getLIDForPN(pn);
+             return lid ? transferDevice(jid, lid) : undefined;
+         },
+-        async learnIdentity(lid, pn, _offline, hasUsername) {
+-            // Baileys exposes no username calling privacy props. Treat the PN as private on these offers.
+-            if (hasUsername)
+-                return;
+-            const lidAddress = jidDecode(lid);
+-            const pnAddress = jidDecode(pn);
+-            if (!lidAddress?.user ||
+-                !pnAddress?.user ||
+-                (!isLidUser(lid) && !isHostedLidUser(lid)) ||
+-                (!isPnUser(jidNormalizedUser(pn)) && !isHostedPnUser(pn))) {
+-                return;
+-            }
+-            const lidUser = jidEncode(lidAddress.user, 'lid');
+-            const pnUser = jidEncode(pnAddress.user, 's.whatsapp.net');
+-            await lidMapping.storeLIDPNMappings([{ lid: lidUser, pn: pnUser }]);
+-            await signalRepository.migrateSession(transferDevice(pn, isHostedPnUser(pn) ? pn : pnUser), lidUser);
+-        },
++        // A call offer is not an authoritative source of LID mappings or session migrations.
++        async learnIdentity() {},
+         async resolvePeer(jid) {
+             const user = jidNormalizedUser(jid);
+             if (isLidUser(user))

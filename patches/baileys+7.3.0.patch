@@ -1,0 +1,380 @@
+diff --git a/node_modules/baileys/lib/Socket/business-graphql.js b/node_modules/baileys/lib/Socket/business-graphql.js
+index 8634538..9086fe8 100644
+--- a/node_modules/baileys/lib/Socket/business-graphql.js
++++ b/node_modules/baileys/lib/Socket/business-graphql.js
+@@ -4,6 +4,10 @@ import { httpFetch } from '../Utils/http-request.js';
+ import { getBinaryNodeChild, jidDecode, S_WHATSAPP_NET } from '../WABinary/index.js';
+ /** WAWebGraphQLConstants.generateFacebookGraphqlEndpoint */
+ export const FACEBOOK_GRAPHQL_ENDPOINT = 'https://graph.facebook.com/graphql';
++/** WAWebGraphQLConstants.whatsappGraphqlEndpointCatalog */
++export const WHATSAPP_CATALOG_GRAPHQL_ENDPOINT = 'https://graph.whatsapp.com/graphql/catalog';
++/** WAWebGraphQLConstants.WHATSAPP_GRAPHQL_CATALOG_ACCESS_TOKEN */
++export const WHATSAPP_CATALOG_GRAPHQL_ACCESS_TOKEN = 'WA|787118555984857|7bb1544a3599aa180ac9a3f7688ba243';
+ /** How long to wait for the `wa_ad_account_nonce` push after the silent nonce request */
+ const NONCE_TIMEOUT_MS = 30000;
+ /** WAWebGraphQLServerError.GraphQLErrorCode.INVALID_ACCESS_TOKEN */
+@@ -134,23 +138,27 @@ export const makeBusinessGraphQLClient = ({ query, ws, getMeId, logger, config }
+             cachedToken = undefined;
+         }
+     };
+-    /** WAWebRelayEnvironment's `facebook` network: JSON POST of access_token, doc_id, variables and locale */
+-    const sendGraphQL = async (docId, accessToken, variables) => {
++    /** WAWebRelayEnvironment's `facebook` and `whatsapp_catalog` networks */
++    const sendGraphQL = async (docId, accessToken, variables, { endpoint = FACEBOOK_GRAPHQL_ENDPOINT, localeKey = 'locale', includeDeviceId = true } = {}) => {
+         const headers = {
+             Accept: 'application/json',
+             'Content-Type': 'application/json',
+             Origin: DEFAULT_ORIGIN,
+             Referer: `${DEFAULT_ORIGIN}/`
+         };
+-        const device = jidDecode(getMeId())?.device;
+-        if (device) {
+-            headers['X-WA-Device-ID'] = String(device);
++        if (includeDeviceId) {
++            const device = jidDecode(getMeId())?.device;
++            if (device) {
++                headers['X-WA-Device-ID'] = String(device);
++            }
+         }
+         const dispatcher = config.options?.dispatcher;
+-        const response = await httpFetch(FACEBOOK_GRAPHQL_ENDPOINT, {
++        const response = await httpFetch(endpoint, {
+             method: 'POST',
+             headers,
+-            body: JSON.stringify({ access_token: accessToken, doc_id: docId, variables, locale: 'en_US' }),
++            body: JSON.stringify({ access_token: accessToken, doc_id: docId, variables, [localeKey]: 'en_US' }),
++            // YapYeti: the body carries the account token, and a redirect would send it to another server
++            redirect: 'error',
+             ...(dispatcher ? { dispatcher } : { agent: config.fetchAgent ?? config.options?.agent }),
+             signal: AbortSignal.timeout(60000)
+         });
+@@ -174,12 +182,11 @@ export const makeBusinessGraphQLClient = ({ query, ws, getMeId, logger, config }
+         }
+         return body.data;
+     };
+-    /** Runs a catalog mutation, refreshing the token once on an auth failure like WA Web */
+-    const executeCatalogMutation = async (docId, input) => {
++    const withAccessTokenRetry = async (docId, run) => {
+         for (let attempt = 0;; attempt++) {
+             const token = await getAccessToken();
+             try {
+-                return await sendGraphQL(docId, token.token, { input: { ...input, actor_id: token.actorId } });
++                return await run(token);
+             }
+             catch (error) {
+                 if (isFacebookGraphQLAuthError(error)) {
+@@ -193,5 +200,17 @@ export const makeBusinessGraphQLClient = ({ query, ws, getMeId, logger, config }
+             }
+         }
+     };
+-    return { getAccessToken, invalidateAccessToken, executeCatalogMutation };
++    /** Runs a catalog mutation, refreshing the token once on an auth failure like WA Web */
++    const executeCatalogMutation = async (docId, input) => withAccessTokenRetry(docId, token => sendGraphQL(docId, token.token, { input: { ...input, actor_id: token.actorId } }));
++    /** Runs an own-account catalog query over Facebook GraphQL with the ad account token */
++    const executeCatalogOwnerQuery = async (docId, request) => withAccessTokenRetry(docId, token => sendGraphQL(docId, token.token, { request }));
++    /** Runs a public catalog query over WhatsApp's catalog GraphQL endpoint (WAWebRelayEnvironment `whatsapp_catalog`) */
++    const executeCatalogQuery = async (docId, request) => sendGraphQL(docId, WHATSAPP_CATALOG_GRAPHQL_ACCESS_TOKEN, { request }, { endpoint: WHATSAPP_CATALOG_GRAPHQL_ENDPOINT, localeKey: 'lang', includeDeviceId: false });
++    return {
++        getAccessToken,
++        invalidateAccessToken,
++        executeCatalogMutation,
++        executeCatalogOwnerQuery,
++        executeCatalogQuery
++    };
+ };
+diff --git a/node_modules/baileys/lib/Socket/business.js b/node_modules/baileys/lib/Socket/business.js
+index b76a85b..8ac0db3 100644
+--- a/node_modules/baileys/lib/Socket/business.js
++++ b/node_modules/baileys/lib/Socket/business.js
+@@ -1,14 +1,22 @@
+ import { Boom } from '@hapi/boom';
+-import { QueryIds, XWAPaths } from '../Types/index.js';
++import { QueryIds } from '../Types/index.js';
+ import { getRawMediaUploadData } from '../Utils/index.js';
+ import { parseCatalogGraphQL, parseCollectionsGraphQL, parseOrderDetailsNode, parseProductGraphQL, toProductGraphQLInput, uploadingNecessaryImagesOfProduct } from '../Utils/business.js';
+ import { jidNormalizedUser, S_WHATSAPP_NET } from '../WABinary/index.js';
+ import { makeBusinessGraphQLClient } from './business-graphql.js';
+ import { makeMessagesRecvSocket } from './messages-recv.js';
+-import { executeWMexQuery } from './mex.js';
++/** WAWebQueryProductCollections treats code 2498052 as a catalog with no collections */
++const NO_COLLECTIONS_ERROR_CODE = 2498052;
++/** YapYeti: an answer without the field is not an empty catalog; `null` is */
++const answerField = (response, field) => {
++    if (response[field] === undefined) {
++        throw new Boom(`Unexpected catalog response, ${field} is missing`, { statusCode: 500 });
++    }
++    return response[field];
++};
+ export const makeBusinessSocket = (config) => {
+     const sock = makeMessagesRecvSocket(config);
+-    const { authState, query, waUploadToServer, generateMessageTag, ws } = sock;
++    const { authState, query, waUploadToServer, ws } = sock;
+     const updateBussinesProfile = async (args) => {
+         const node = [];
+         const simpleFields = ['address', 'email', 'description'];
+@@ -131,39 +139,90 @@ export const makeBusinessSocket = (config) => {
+     };
+     /** The catalog owner as WA Web addresses it (WAWebGetFormattedCatalogJid): the LID when known */
+     const catalogJid = (jid) => jidNormalizedUser(jid || authState.creds.me?.lid || authState.creds.me?.id);
++    /** Mirrors WAWebUserUtils.isMeAccount: matches either our PN or our LID */
++    const isOwnCatalogJid = (jid) => {
++        if (!jid) {
++            return true;
++        }
++        const target = jidNormalizedUser(jid);
++        const me = authState.creds.me;
++        return (!!me?.id && target === jidNormalizedUser(me.id)) || (!!me?.lid && target === jidNormalizedUser(me.lid));
++    };
++    const ownCatalogJid = (jid) => jidNormalizedUser(authState.creds.me?.lid || jid || authState.creds.me?.id);
++    const isNoCollectionsError = (error) => {
++        const errors = error instanceof Boom && error.data?.errors;
++        return !!errors && errors.length > 0 && errors.every(err => err.code === NO_COLLECTIONS_ERROR_CODE);
++    };
++    const businessGraphQL = makeBusinessGraphQLClient({
++        query,
++        ws,
++        getMeId: () => authState.creds.me?.id,
++        logger: config.logger,
++        config
++    });
+     /**
+-     * Fetches a business's products with the GraphQL query WA Web uses (WAWebQueryCatalogQuery).
+-     * The server no longer answers the old `w:biz:catalog` IQ, so it timed out.
++     * Fetches a business's products the way WA Web does (WAWebQueryCatalog): own catalog queries go to
++     * Facebook GraphQL with the ad account token; other businesses go to graph.whatsapp.com/graphql/catalog.
+      */
+     const getCatalog = async ({ jid, limit, cursor }) => {
+-        const response = await executeWMexQuery({
+-            request: {
++        const productCatalog = {
++            width: '100',
++            height: '100',
++            limit: String(limit || 10),
++            ...(cursor ? { after: cursor } : {})
++        };
++        if (isOwnCatalogJid(jid)) {
++            const response = await businessGraphQL.executeCatalogOwnerQuery(QueryIds.CATALOG_FETCH_OWN, {
+                 product_catalog: {
+-                    jid: catalogJid(jid),
+-                    allow_shop_source: 'ALLOWSHOPSOURCE_TRUE',
+-                    width: '100',
+-                    height: '100',
+-                    limit: String(limit || 10),
+-                    ...(cursor ? { after: cursor } : {})
+-                }
++                    ...productCatalog,
++                    jid: ownCatalogJid(jid),
++                    allow_shop_source: false
++                },
++                platform: 'WEB'
++            });
++            return parseCatalogGraphQL(answerField(response, 'xfb_whatsapp_catalog'));
++        }
++        const response = await businessGraphQL.executeCatalogQuery(QueryIds.CATALOG, {
++            product_catalog: {
++                ...productCatalog,
++                jid: catalogJid(jid),
++                allow_shop_source: 'ALLOWSHOPSOURCE_FALSE'
+             }
+-        }, QueryIds.CATALOG, XWAPaths.xwa_product_catalog_get_product_catalog, query, generateMessageTag);
+-        return parseCatalogGraphQL(response);
++        });
++        return parseCatalogGraphQL(answerField(response, 'xwa_product_catalog_get_product_catalog'));
+     };
+-    /** Fetches a business's collections with WA Web's GraphQL query (WAWebQueryProductCollectionsQuery) */
++    /** Fetches a business's collections the way WA Web does (WAWebQueryProductCollections) */
+     const getCollections = async (jid, limit = 51) => {
+-        const response = await executeWMexQuery({
+-            request: {
++        const collections = {
++            collection_limit: String(limit),
++            item_limit: String(limit),
++            width: '100',
++            height: '100'
++        };
++        try {
++            if (isOwnCatalogJid(jid)) {
++                const response = await businessGraphQL.executeCatalogOwnerQuery(QueryIds.CATALOG_COLLECTIONS_FETCH_OWN, {
++                    collections: {
++                        ...collections,
++                        biz_jid: ownCatalogJid(jid)
++                    }
++                });
++                return parseCollectionsGraphQL(answerField(response, 'xfb_whatsapp_catalog_collections'));
++            }
++            const response = await businessGraphQL.executeCatalogQuery(QueryIds.CATALOG_COLLECTIONS, {
+                 collections: {
+-                    biz_jid: catalogJid(jid),
+-                    collection_limit: String(limit),
+-                    item_limit: String(limit),
+-                    width: '100',
+-                    height: '100'
++                    ...collections,
++                    biz_jid: catalogJid(jid)
+                 }
++            });
++            return parseCollectionsGraphQL(answerField(response, 'xwa_product_catalog_get_collections'));
++        }
++        catch (error) {
++            if (isNoCollectionsError(error)) {
++                return { collections: [] };
+             }
+-        }, QueryIds.CATALOG_COLLECTIONS, XWAPaths.xwa_product_catalog_get_collections, query, generateMessageTag);
+-        return parseCollectionsGraphQL(response);
++            throw error;
++        }
+     };
+     const getOrderDetails = async (orderId, tokenBase64) => {
+         const result = await query({
+@@ -209,13 +268,6 @@ export const makeBusinessSocket = (config) => {
+         });
+         return parseOrderDetailsNode(result);
+     };
+-    const businessGraphQL = makeBusinessGraphQLClient({
+-        query,
+-        ws,
+-        getMeId: () => authState.creds.me?.id,
+-        logger: config.logger,
+-        config
+-    });
+     /** Image size WA Web asks the product mutations to return (as getCatalog does) */
+     const productImageDimensions = { width: 100, height: 100 };
+     const parseProductMutation = (product, root) => {
+diff --git a/node_modules/baileys/lib/Socket/chats.js b/node_modules/baileys/lib/Socket/chats.js
+index 9dda217..faa13ac 100644
+--- a/node_modules/baileys/lib/Socket/chats.js
++++ b/node_modules/baileys/lib/Socket/chats.js
+@@ -867,13 +867,14 @@ export const makeChatsSocket = (config) => {
+         }
+         else {
+             const { server } = jidDecode(toJid);
+-            const isLid = server === 'lid';
++            // YapYeti: WA Web (WAWebPresenceChatAction, WASmaxChatstateClientNotificationRPC) writes to the LID of the
++            // person and sends no `from`. The lookup is local, so typing never costs a USync query.
++            const lid = server === 's.whatsapp.net'
++                ? await getLIDForPN(jidNormalizedUser(toJid), { useUSync: false }).catch(() => null)
++                : null;
+             await sendNode({
+                 tag: 'chatstate',
+-                attrs: {
+-                    from: isLid ? me.lid : me.id,
+-                    to: toJid
+-                },
++                attrs: { to: lid ?? toJid },
+                 content: [
+                     {
+                         tag: type === 'recording' ? 'composing' : type,
+@@ -892,7 +893,12 @@ export const makeChatsSocket = (config) => {
+         const normalizedToJid = jidNormalizedUser(toJid);
+         const isUserJid = isPnUser(normalizedToJid) || isLidUser(normalizedToJid);
+         const tcTokenContent = isUserJid
+-            ? await buildTcTokenFromJid({ authState, jid: normalizedToJid, getLIDForPN })
++            ? await buildTcTokenFromJid({
++                authState,
++                jid: normalizedToJid,
++                // YapYeti: a local lookup, so the subscription that goes with every typing notice never costs a USync query
++                getLIDForPN: (pn) => getLIDForPN(pn, { useUSync: false })
++            })
+             : undefined;
+         return sendNode({
+             tag: 'presence',
+diff --git a/node_modules/baileys/lib/Socket/newsletter.js b/node_modules/baileys/lib/Socket/newsletter.js
+index fa5022d..14e9fb7 100644
+--- a/node_modules/baileys/lib/Socket/newsletter.js
++++ b/node_modules/baileys/lib/Socket/newsletter.js
+@@ -2,7 +2,7 @@ import { Boom } from '@hapi/boom';
+ import { QueryIds, XWAPaths } from '../Types/index.js';
+ import { generateMessageIDV2 } from '../Utils/generics.js';
+ import { generateProfilePicture } from '../Utils/messages-media.js';
+-import { getBinaryNodeChild } from '../WABinary/index.js';
++import { getBinaryNodeChild, S_WHATSAPP_NET } from '../WABinary/index.js';
+ import { makeGroupsSocket } from './groups.js';
+ import { executeWMexQuery as genericExecuteWMexQuery } from './mex.js';
+ const parseNewsletterCreateResponse = (response) => {
+@@ -138,32 +138,44 @@ export const makeNewsletterSocket = (config) => {
+                 });
+             }
+         },
+-        newsletterFetchMessages: async (jid, count, since, after) => {
+-            const messageUpdateAttrs = {
+-                count: count.toString()
+-            };
+-            if (typeof since === 'number') {
+-                messageUpdateAttrs.since = since.toString();
++        /**
++         * Fetches posts of a channel, the latest ones unless a cursor is given.
++         * @param after only posts after this server ID
++         * @param before only posts before this server ID
++         * @param since with a cursor, fetches the view and reaction counts that changed since
++         * this Unix timestamp (in seconds) instead of the posts
++         */
++        newsletterFetchMessages: async (jid, count, since, after, before) => {
++            if (after && before) {
++                throw new Boom('Pass either after or before, not both', { statusCode: 400 });
++            }
++            if (since && !after && !before) {
++                throw new Boom('Fetching updates with since needs after or before', { statusCode: 400 });
+             }
++            const attrs = { count: count.toString() };
+             if (after) {
+-                messageUpdateAttrs.after = after.toString();
++                attrs.after = after.toString();
+             }
+-            const result = await query({
++            else if (before) {
++                attrs.before = before.toString();
++            }
++            // WhatsApp Web asks the server for posts (GetNewsletterMessagesRPC) and the channel
++            // for updates (GetNewsletterMessageUpdatesRPC), which only answers with a cursor
++            const isUpdates = typeof since === 'number' && !!(after || before);
++            return query({
+                 tag: 'iq',
+                 attrs: {
+                     id: generateMessageTag(),
+                     type: 'get',
+                     xmlns: 'newsletter',
+-                    to: jid
++                    to: isUpdates ? jid : S_WHATSAPP_NET
+                 },
+                 content: [
+-                    {
+-                        tag: 'message_updates',
+-                        attrs: messageUpdateAttrs
+-                    }
++                    isUpdates
++                        ? { tag: 'message_updates', attrs: { ...attrs, since: since.toString() } }
++                        : { tag: 'messages', attrs: { ...attrs, type: 'jid', jid } }
+                 ]
+             });
+-            return result;
+         },
+         subscribeNewsletterUpdates: async (jid) => {
+             const result = await query({
+diff --git a/node_modules/baileys/lib/Types/Mex.js b/node_modules/baileys/lib/Types/Mex.js
+index a23c3fe..dbdc509 100644
+--- a/node_modules/baileys/lib/Types/Mex.js
++++ b/node_modules/baileys/lib/Types/Mex.js
+@@ -50,6 +50,10 @@ export var QueryIds;
+     QueryIds["CATALOG"] = "29516483177936279";
+     /** WAWebQueryProductCollectionsQuery */
+     QueryIds["CATALOG_COLLECTIONS"] = "29398139243143451";
++    /** WAWebBizCatalogManagementFetchCatalogQuery, sent to Facebook's GraphQL API */
++    QueryIds["CATALOG_FETCH_OWN"] = "9957894520961099";
++    /** WAWebBizCatalogManagementFetchCollectionsQuery, sent to Facebook's GraphQL API */
++    QueryIds["CATALOG_COLLECTIONS_FETCH_OWN"] = "9687699931342731";
+     /** WAWebBizCatalogManagementAddProductMutation, sent to Facebook's GraphQL API */
+     QueryIds["CATALOG_ADD_PRODUCT"] = "24249359867999500";
+     /** WAWebBizCatalogManagementEditProductMutation, sent to Facebook's GraphQL API */
+diff --git a/node_modules/baileys/lib/Utils/business.js b/node_modules/baileys/lib/Utils/business.js
+index 6761604..b866952 100644
+--- a/node_modules/baileys/lib/Utils/business.js
++++ b/node_modules/baileys/lib/Utils/business.js
+@@ -16,7 +16,7 @@ export const parseCatalogNode = (node) => {
+         nextPageCursor: paging ? getBinaryNodeChildString(paging, 'after') : undefined
+     };
+ };
+-const isTrue = (value) => value === true || value === 'true';
++const isTrue = (value) => value === true || value === 'true' || value === 'TRUE' || value === 'ISHIDDEN_TRUE';
+ export const parseProductGraphQL = (product) => {
+     const image = product.media?.images?.[0];
+     return {

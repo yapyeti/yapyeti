@@ -1,0 +1,7 @@
+# The actions are named by their hash: this tells when there is a newer one.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly

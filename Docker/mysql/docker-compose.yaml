@@ -1,0 +1,27 @@
+# Modified by the YapYeti contributors, 2026. Based on Evolution API 2.4.0.
+# For development: the ports listen on this computer only.
+services:
+  mysql:
+    container_name: mysql
+    image: percona/percona-server:8.0
+    networks:
+      - evolution-net
+    restart: always
+    ports:
+      - "127.0.0.1:3306:3306"
+    environment:
+      - MYSQL_ROOT_PASSWORD=${MYSQL_ROOT_PASSWORD:?write your own}
+      - TZ=America/Bahia
+    volumes:
+      - mysql_data:/var/lib/mysql
+    expose:
+      - 3306
+
+volumes:
+  mysql_data:
+
+
+networks:
+  evolution-net:
+    name: evolution-net
+    driver: bridge

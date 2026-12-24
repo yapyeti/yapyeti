@@ -1,0 +1,23 @@
+# Modified by the YapYeti contributors, 2026. Based on Evolution API 2.4.0.
+# For development: the ports listen on this computer only.
+services:
+  redis:
+    image: redis:latest
+    networks:
+      - evolution-net
+    container_name: redis
+    command: >
+      redis-server --port 6379 --appendonly yes
+    volumes:
+      - evolution_redis:/data
+    ports:
+      - "127.0.0.1:6379:6379"
+
+volumes:
+  evolution_redis:
+
+
+networks:
+  evolution-net:
+    name: evolution-net
+    driver: bridge
