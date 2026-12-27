@@ -1,6 +1,6 @@
 # Run it day by day
 
-For an installation with `docker-compose.yaml` and its own PostgreSQL. The orders are run in its folder. With another database, or
+For an installation with `docker-compose.yaml` and its own PostgreSQL. The commands are run in its folder. With another database, or
 without Docker, make and restore the copy of the database with its own tools; the rest is the same.
 
 - [Know that a number is connected](#know-that-a-number-is-connected)
@@ -42,7 +42,7 @@ calls and its files.
 The three volumes go together. **Redis is not only a cache**: it has the only copy of the encryption keys of each session.
 A copy of the database without the one of Redis, or of another moment, can make you scan every QR code again.
 
-**These orders copy only the PostgreSQL and the Redis of this `docker-compose.yaml`.** If `DATABASE_CONNECTION_URI` or
+**These commands copy only the PostgreSQL and the Redis of this `docker-compose.yaml`.** If `DATABASE_CONNECTION_URI` or
 `CACHE_REDIS_URI` in your `.env` point to another server, that one is not copied: with the API stopped, copy it with its own
 tools, and restore it with them too.
 
@@ -70,7 +70,7 @@ docker compose up -d --wait
 ```
 
 - It reads the whole copy at the end. **If it does not say `copy good`, there is no copy**: look at the error and at the free
-  space of the disk, and run it all again. The last order starts the API in both cases.
+  space of the disk, and run it all again. The last command starts the API in both cases.
 - Write down the folder that it says: you need it to restore.
 - It has the keys, the sessions, the messages and the recordings, without encryption. Encrypt it before taking it out of the
   server, and delete the old ones: what you delete in YapYeti stays in them.
@@ -130,7 +130,7 @@ export BACKUP="$HOME/yapyeti-backup-YYYYMMDD-HHMM"
    ```
 
 The database is migrated when it starts. **With many messages it can take longer
-than `--wait` waits**, some four minutes, and the order ends saying `unhealthy`. Do not stop it: follow it with
+than `--wait` waits**, some four minutes, and the command ends saying `unhealthy`. Do not stop it: follow it with
 `docker compose logs -f api` until it says `HTTP - ON: 8080`. Stopping it halfway can leave it without starting: see
 [If the migration stops halfway](#if-the-migration-stops-halfway).
 

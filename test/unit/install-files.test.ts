@@ -16,7 +16,7 @@ const dockerfiles = [
   ...['Docker', 'tools'].flatMap((folder) =>
     (readdirSync(folder, { recursive: true }) as string[]).map((file) => `${folder}/${file}`),
   ),
-].filter((file) => /(^|\/)[^/]*Dockerfile[^/]*$/.test(file) && !file.includes('node_modules/'));
+].filter((file) => /(^|\/)[^/]*Dockerfile[^/]*$/.test(file) && !/node_modules\/|\.dockerignore$/.test(file));
 /** The last stage, which is the image. */
 const finalStage = (file: string) =>
   read(file)
@@ -42,11 +42,12 @@ describe('the files used to install', () => {
     );
   });
 
-  it.each(['asterisk', 'vapi'])('the connector of %s gets the time between pings of its .env', (name) => {
-    expect(read(`tools/voip-${name}-connector/docker-compose.yaml`)).toMatch(
-      /^ {6}PING_INTERVAL_MS: \$\{PING_INTERVAL_MS:-\}$/m,
-    );
-  });
+  it.each(['voip-asterisk-connector', 'voip-vapi-connector', 'voip-browser-phone'])(
+    '%s gets the time between pings of its .env',
+    (tool) => {
+      expect(read(`tools/${tool}/docker-compose.yaml`)).toMatch(/^ {6}PING_INTERVAL_MS: \$\{PING_INTERVAL_MS:-\}$/m);
+    },
+  );
 
   it.each(composeFiles)('%s publishes its ports on this computer only', (file) => {
     const published = [...read(file).matchAll(/^ {4}ports:\n((?: {6}- .*\n)+)/gm)].flatMap(([, list]) =>
@@ -181,6 +182,62 @@ describe('the files used to install', () => {
     expect(read('Dockerfile')).toMatch(/^ENV TZ=UTC$/m);
   });
 
+  it('the phone of the browser gets every setting of its .env, and does not start without the ones it needs', () => {
+    const compose = read('tools/voip-browser-phone/docker-compose.yaml');
+    const settings = [...read('tools/voip-browser-phone/.env.example').matchAll(/^(\w+)=(.*)$/gm)];
+
+    expect(settings.length).toBeGreaterThan(5);
+    for (const [, name, value] of settings) {
+      expect(compose).toContain(`      ${name}: \${${name}:`);
+      expect(value, name).toBe('');
+    }
+    // Only the proxy of this computer reaches the page, and nobody from outside the connector.
+    expect([...compose.matchAll(/^ {6}- '(\S+):\d+:\d+'/gm)].map(([, address]) => address)).toEqual([
+      '127.0.0.1',
+      '127.0.0.1',
+    ]);
+  });
+
+  it('the image of the phone of the browser has the whole page, with the license of its font', () => {
+    const tool = 'tools/voip-browser-phone';
+    expect(read(`${tool}/Dockerfile`)).toMatch(/^COPY page \.\/page$/m);
+    expect(read(`${tool}/.dockerignore`)).not.toMatch(/page|txt|\*/);
+    expect(read(`${tool}/page/OFL-Saira.txt`)).toMatch(/^Copyright .*Saira[^]*SIL OPEN FONT LICENSE Version 1\.1/);
+    expect(read('THIRD_PARTY_NOTICES.md')).toContain(`${tool}/page/OFL-Saira.txt`);
+  });
+
+  it('what runs apart can run at once on the same computer', () => {
+    const files = (readdirSync('tools') as string[])
+      .map((tool) => `tools/${tool}/docker-compose.yaml`)
+      .filter((file) => existsSync(file));
+    const all = ['docker-compose.yaml', ...files].map(read);
+    const names = all.flatMap((text) => [...text.matchAll(/^name: (\S+)$/gm)].map(([, name]) => name));
+    const published = all.map((text) =>
+      [...text.matchAll(/^ {6}- ['"](?:[\d.]+|\$\{\w+:-[\d.]+\}):([\d-]+):[\d-]+(\/udp)?/gm)].map(
+        ([, port, protocol = '']) => port + protocol,
+      ),
+    );
+    const ports = published.flat();
+
+    expect(files.length).toBeGreaterThan(3);
+    expect(names).toHaveLength(files.length);
+    expect(names.filter((name, i) => names.indexOf(name) !== i)).toEqual([]);
+    // One that is written in another way would not be looked at.
+    expect(published.map((list) => list.length)).toEqual(
+      all.map((text) => text.match(/^ {4}ports:\n(?: {6}.*\n)+/gm)?.join('').match(/^ {6}- /gm)?.length ?? 0),
+    );
+    expect(ports.length).toBeGreaterThan(5);
+    expect(ports.filter((port, i) => ports.indexOf(port) !== i)).toEqual([]);
+
+    // A browser gives the cookies of `localhost` to every port: with the same name, one takes people out of the other.
+    const cookies = ['voip-browser-phone/phone.mjs', 'web-panel/panel.mjs'].map(
+      (file) => /^const COOKIE = (.+);$/m.exec(read(`tools/${file}`))?.[1],
+    );
+    expect(cookies[0]).toBeTruthy();
+    expect(cookies[1]).toBeTruthy();
+    expect(cookies[0]).not.toBe(cookies[1]);
+  });
+
   it('the voice connectors share a network with the API, and not with Redis nor the database', () => {
     const [, services, networks] = read('docker-compose.yaml').split(/^(?:services|networks):$/m);
     const [api, redis, postgres] = services.split(/^ {2}(?:redis|evolution-postgres):$/m);
@@ -189,8 +246,8 @@ describe('the files used to install', () => {
     expect(name).toBeTruthy();
     expect(api).toMatch(/^ {6}connectors:$/m);
     expect(redis + postgres).not.toMatch(/^ {6}(- )?connectors/m);
-    for (const connector of ['asterisk', 'vapi'])
-      expect(read(`tools/voip-${connector}-connector/docker-compose.override.example.yaml`)).toContain(`:-${name}}`);
+    for (const tool of ['voip-asterisk-connector', 'voip-vapi-connector', 'voip-browser-phone'])
+      expect(read(`tools/${tool}/docker-compose.override.example.yaml`)).toContain(`:-${name}}`);
   });
 
   it('what already runs keeps its addresses and its data', () => {
@@ -267,7 +324,7 @@ describe('who gets the notices of the people that use it', () => {
 
     expect({ name, version, license }).toEqual({
       name: 'yapyeti',
-      version: '3.0.2',
+      version: '3.1.0',
       license: 'SEE LICENSE IN LICENSE',
     });
     expect(lock).toMatchObject({ name, version, packages: { '': { name, version, license } } });

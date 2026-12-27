@@ -1,0 +1,244 @@
+/* The frame, the sign with its menu, and the notices under it. */
+
+.booth {
+  display: flex;
+  flex-direction: column;
+  gap: var(--bar);
+  height: 100dvh;
+  min-height: 22rem;
+  padding: 0.875rem var(--bar) var(--bar);
+  border-radius: 50% 50% 0 0 / 0.875rem 0.875rem 0 0;
+  background: var(--frame);
+}
+
+.body {
+  display: flex;
+  flex: 1;
+  gap: var(--bar);
+  min-height: 0;
+}
+
+.crown {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex: none;
+  align-items: center;
+  min-height: 3.5rem;
+  padding-inline: 1rem 0.375rem;
+  border-radius: 50% 50% 0 0 / 0.5rem 0.5rem 0 0;
+  background: var(--sign);
+  box-shadow: var(--glow);
+  color: var(--on-sign);
+  transition:
+    background-color 0.25s,
+    color 0.25s;
+}
+
+[data-light='half'] .crown {
+  background: var(--sign-half);
+  box-shadow: none;
+}
+
+[data-light='off'] .crown {
+  background: var(--sign-off);
+  box-shadow: none;
+  color: var(--text);
+}
+
+.crown button {
+  background: none;
+  font-weight: 400;
+}
+
+.crown > :focus-visible,
+.crown nav :focus-visible {
+  outline-color: currentColor;
+}
+
+.crown .brand {
+  margin-inline-end: 1.25rem;
+  padding-inline: 0;
+  font-size: 1.875rem;
+  font-stretch: 58%;
+  font-weight: 300;
+}
+
+.crown nav {
+  display: flex;
+  flex: 1;
+}
+
+.crown [aria-current] {
+  font-weight: 500;
+  text-decoration: underline 2px;
+  text-underline-offset: 0.45em;
+}
+
+/* The bulb of the state, which is also told with words. */
+.line::before {
+  content: '';
+  display: inline-block;
+  width: 0.625rem;
+  height: 0.625rem;
+  margin-inline-end: 0.5rem;
+  border: 2px solid;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+[data-light='off'] .line::before {
+  background: none;
+}
+
+[data-light='half'] .line::before {
+  background: linear-gradient(90deg, currentColor 50%, transparent 50%);
+}
+
+.opener {
+  display: inline-flex;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.crown .short {
+  display: none;
+}
+
+.menu {
+  position: absolute;
+  inset: calc(100% + var(--bar)) 0 auto auto;
+  width: min(19rem, 100%);
+  max-height: calc(100dvh - 6rem);
+  overflow-y: auto;
+  border: var(--bar) solid var(--frame);
+  border-top: 0;
+  background: var(--glass);
+  color: var(--text);
+}
+
+.menu .item {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: var(--touch);
+  padding: 0.375rem 1rem;
+  text-align: start;
+  text-decoration: none;
+}
+
+.menu .narrow {
+  display: none;
+}
+
+.notices {
+  display: grid;
+  flex: none;
+  gap: var(--bar);
+  max-height: 40dvh;
+  overflow-y: auto;
+}
+
+.notices:empty {
+  display: none;
+}
+
+.notice {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem 1rem;
+  align-items: center;
+  min-height: 3.5rem;
+  padding: 0.375rem 1rem;
+  background: var(--notice);
+}
+
+.notice p {
+  flex: 1 1 12rem;
+}
+
+.notice button {
+  flex: none;
+}
+
+.notice :is(button, a) {
+  flex: none;
+}
+
+.notice a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--touch);
+}
+
+.notice blockquote {
+  flex: 1 0 100%;
+  order: 1;
+  max-height: 6rem;
+  overflow-y: auto;
+  white-space: pre-wrap;
+}
+
+.crown .link {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--touch);
+  padding: 0.375rem 0.875rem;
+}
+
+.crown a.link {
+  text-decoration: none;
+}
+
+/* ---- the phone: a screen at a time */
+
+@media (max-width: 47.99rem) {
+  .booth {
+    --bar: 0.3125rem;
+  }
+
+  .body {
+    flex-direction: column;
+  }
+
+  .crown {
+    padding-inline: 0.875rem 0.125rem;
+  }
+
+  .crown nav,
+  .crown .long {
+    display: none;
+  }
+
+  .crown .brand {
+    margin-inline-end: auto;
+  }
+
+  .crown > button {
+    flex: none;
+    padding-inline: 0.625rem;
+  }
+
+  .crown > .brand {
+    padding-inline: 0;
+  }
+
+  .crown .short {
+    display: inline;
+  }
+
+  .menu .narrow {
+    display: block;
+  }
+
+  /* In a chat, the sign is its own. */
+  .booth[data-view='inbox'][data-pane='chat'] .crown {
+    display: none;
+  }
+}
+
+@media (max-height: 30rem) {
+  .crown {
+    min-height: 0;
+  }
+}

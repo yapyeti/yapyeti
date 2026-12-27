@@ -13,6 +13,10 @@ send, receive and call over HTTP.
 - **Events** by webhook, WebSocket, RabbitMQ, Kafka, Amazon SQS, NATS or Pusher.
 - **Bots and help desks**: Chatwoot, Typebot, OpenAI, Dify, Flowise, n8n and others.
 - **Voice calls**, which can go to [your own voice agent or PBX](docs/voice/README.md).
+- **Two pages for people**, which you install apart: [a phone](docs/voice/browser-phone.md) to call and answer, and
+  [a panel](docs/web-panel.md) to read the chats and answer.
+- **For your code and for an AI**: [a client for TypeScript](sdk/typescript/README.md) and
+  [an MCP server](tools/mcp-server/README.md).
 
 **Source available**, not open source in the strict sense: Apache 2.0 with [additional conditions](#license).
 
@@ -44,14 +48,14 @@ If an Evolution API already runs on this computer, stop here: both use port 8080
    rm .env.bak
    ```
 
-   The first order that fails stops the rest. **Solve the error before you go on.** If it says that `yapyeti` already exists,
+   The first command that fails stops the rest. **Solve the error before you go on.** If it says that `yapyeti` already exists,
    nothing in that folder has changed. If it is a YapYeti of yours, do not install it again: `cd yapyeti` and go on with step 2.
    If it is something else, run the block in another folder.
 
    `AUTHENTICATION_API_KEY` is the **global key**: whoever has it controls every account of the server. If you write
    `POSTGRES_PASSWORD` by hand, use only letters and digits, because it goes inside an address.
 
-2. Build it and start it. The order ends when the API is ready:
+2. Build it and start it. The command ends when the API is ready:
 
    ```bash
    docker compose up -d --build --wait
@@ -62,7 +66,7 @@ If an Evolution API already runs on this computer, stop here: both use port 8080
 
 ## Send your first message
 
-Run these in the same folder. The first line takes the key out of `.env`; it is gone when you close the terminal.
+Run these in the same folder. The first line reads the key from `.env` into `$KEY`, which is gone when you close the terminal.
 
 1. Create an **instance**, which is one WhatsApp account. Here it is called `support`:
 
@@ -88,10 +92,11 @@ Run these in the same folder. The first line takes the key out of `.env`; it is 
    ```
 
    Open `qr.png` and scan it with the phone: WhatsApp, **Linked devices**, **Link a device**. It changes every 45 seconds. If
-   the phone refuses it, or the file is empty, run the order again. There is no web panel: this is how you get the code.
+   the phone refuses it, or the file is empty, run the command again. [The panel](docs/web-panel.md) shows it on a page,
+   but it is installed apart.
 
    If the file is still empty, run the same `curl` without the `| sed` part and read the answer. With `waitingForCode`, the code
-   has not arrived yet: run the order again in a few seconds. With `"status":424`, the connection with WhatsApp closed: do what
+   has not arrived yet: run the command again in a few seconds. With `"status":424`, the connection with WhatsApp closed: do what
    `message` says before you try again. If not, the key may be empty, because it is a new terminal, the instance may not exist,
    or it is already linked (`open`).
 
@@ -112,6 +117,8 @@ Run these in the same folder. The first line takes the key out of `.env`; it is 
      -d '{"number": "15550100001", "text": "Hello from YapYeti"}'
    ```
 
+   `"status":"PENDING"` in the answer says that it left. Look at that phone.
+
 Every route, with its examples and a button to try it, is at [http://localhost:8080/docs](http://localhost:8080/docs).
 
 **New WhatsApp Web accounts start with limits**: 10 messages a minute, 200 a day, and 3 a day to people who have not written to
@@ -121,7 +128,8 @@ groups and adding people to them have no limit here.
 
 ## Receive messages
 
-Give the instance the address of your server. **Change `https://example.com/whatsapp` for yours**:
+[Receive events on your server](docs/guides/receive-events.md) goes step by step, with a small program to try it. In short, give the
+instance the address of your server. **Change `https://example.com/whatsapp` for yours**:
 
 ```bash
 curl -X POST http://localhost:8080/webhook/set/support \
@@ -180,7 +188,7 @@ services:
       - "127.0.0.1:9090:8080"
 ```
 
-Then use 9090 instead of 8080 in every order of this page, in your proxy and in `SERVER_URL`.
+Then use 9090 instead of 8080 in every command of this page, in your proxy and in `SERVER_URL`.
 
 ## If it does not start
 
@@ -195,7 +203,7 @@ docker compose logs --tail 50 api
 | `is a public key from the example files` | Write a key of your own |
 | `port is already allocated` or `address already in use` | Another program uses port 8080: see [above](#open-it-to-others) |
 | `Migration failed`, with `P1000` | The password in `.env` is not the one that the database was created with. PostgreSQL only reads it the first time. See below |
-| The build stops at `npm ci` with `ETIMEDOUT`, `ECONNREFUSED`, `ECONNRESET`, `ENOTFOUND` or `EAI_AGAIN` | The packages could not be downloaded. Check that Docker has internet, and that your firewall or proxy lets it reach `registry.npmjs.org`. Then run the order again |
+| The build stops at `npm ci` with `ETIMEDOUT`, `ECONNREFUSED`, `ECONNRESET`, `ENOTFOUND` or `EAI_AGAIN` | The packages could not be downloaded. Check that Docker has internet, and that your firewall or proxy lets it reach `registry.npmjs.org`. Then run the command again |
 | The build stops without an error, or says `Killed` | There is not enough memory. Add swap, or build on a larger computer |
 
 **`P1000`:** put back the `.env` that you had. If it is lost, this gives the database the password of the `.env` that you have now,
@@ -227,7 +235,7 @@ npm ci &&
 docker compose -f docker-compose.dev.yaml up -d --wait
 ```
 
-The first order that fails stops the rest. If it is one of the last two, you are already in `yapyeti`: solve the error and run
+The first command that fails stops the rest. If it is one of the last two, you are already in `yapyeti`: solve the error and run
 only those two again.
 
 Write in `.env` a key of your own in `AUTHENTICATION_API_KEY`, and add the addresses of those two:
@@ -257,10 +265,10 @@ asks for `POSTGRES_PASSWORD`.
 **MySQL.** Only MySQL 8: MariaDB is not supported. In `.env`, write `DATABASE_PROVIDER=mysql` and
 `DATABASE_CONNECTION_URI=mysql://user:password@host:3306/evolution_db`, and start it with `docker compose up -d --build`. The
 image is built for one database, so build it again whenever you change `DATABASE_PROVIDER`. If you build it by hand, without
-compose, add the database to the order: `docker build --build-arg DATABASE_PROVIDER=mysql .`.
+compose, add the database to the command: `docker build --build-arg DATABASE_PROVIDER=mysql .`.
 
 If you add `initSql` to the address of MySQL and it has spaces, add `prepareCacheLength=0` too, or the spaces arrive as `+` and
-MySQL refuses the order.
+MySQL refuses the command.
 
 **PgBouncer.** Set `DATABASE_PROVIDER=psql_bouncer` and write its address in `DATABASE_CONNECTION_URI`, with
 `?pgbouncer=true&schema=evolution_api`. The migrations that run at start use that same address, and in transaction mode
@@ -305,12 +313,17 @@ These go straight from your server, without the proxy:
 
 ## Documentation
 
+[docs/README.md](docs/README.md) has a guide for each thing that you may want to do. These are some:
+
 | To | Read |
 |---|---|
+| Receive events on your server | [docs/guides/receive-events.md](docs/guides/receive-events.md) |
+| Answer calls with an AI | [docs/guides/answer-calls-with-an-ai.md](docs/guides/answer-calls-with-an-ai.md) |
+| Use it from your code: TypeScript, Python or any other language | [docs/guides/use-it-from-your-code.md](docs/guides/use-it-from-your-code.md) |
 | Come from Evolution API | [docs/from-evolution-api.md](docs/from-evolution-api.md) |
+| Put it in production | [docs/production.md](docs/production.md) |
 | Make copies, update it, watch it and free disk | [docs/operations.md](docs/operations.md) |
-| Place and answer calls | [docs/voice/README.md](docs/voice/README.md) |
-| See the rest | [docs/README.md](docs/README.md) |
+| Find out why something does not work | [docs/troubleshooting.md](docs/troubleshooting.md) |
 
 Bugs and ideas go in the [issues](https://github.com/yapyeti/yapyeti/issues), and [CONTRIBUTING.md](CONTRIBUTING.md) says how
 to change the code. A security problem is **not** an issue: write to **security@yapyeti.dev** or follow

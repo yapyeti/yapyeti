@@ -41,7 +41,7 @@ export function pcmDurationMs(dataBytes: number, sampleRate = CALL_SAMPLE_RATE):
 
 /**
  * Writes call PCM to a WAV file. The header is written first with a zero length and patched with the
- * real sizes once the PCM ends, so a recording that stops early is still a valid file.
+ * real sizes once the PCM ends. If it is cut before that, the sizes stay at zero and `RecordingStore.read` fills them in.
  */
 export class WavFileWriter extends Writable {
   private readonly file: WriteStream;

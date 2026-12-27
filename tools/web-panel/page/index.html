@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>YapYeti</title>
+    <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/saira.css" />
+    <link rel="stylesheet" href="/panel.css" />
+    <link rel="stylesheet" href="/booth.css" />
+    <link rel="stylesheet" href="/inbox.css" />
+    <link rel="stylesheet" href="/pages.css" />
+    <script src="/theme.js"></script>
+    <script type="module" src="/panel.js"></script>
+  </head>
+  <body>
+    <noscript>This page needs JavaScript. · Esta página necesita JavaScript.</noscript>
+    <div id="say" class="unseen" role="log" aria-live="polite"></div>
+
+    <main id="login" class="login" hidden></main>
+
+    <div id="app" class="booth" hidden>
+      <header id="crown" class="crown"></header>
+      <div id="notices" class="notices" role="status"></div>
+      <main class="body">
+        <h1 class="unseen">YapYeti</h1>
+        <section id="list" class="list">
+          <div id="filters" class="filters"></div>
+          <div id="rows" class="rows"></div>
+          <div id="rows-fresh" class="fresh"></div>
+        </section>
+        <section id="chat" class="chat">
+          <div id="head" class="head"></div>
+          <div id="log" class="log" role="region" tabindex="0"></div>
+          <div id="log-fresh" class="fresh"></div>
+          <div id="compose" class="compose"></div>
+        </section>
+        <section id="empty" class="empty"></section>
+        <section id="page" class="page"></section>
+      </main>
+    </div>
+  </body>
+</html>

@@ -1,0 +1,31 @@
+# The web panel: `docker compose up -d --build`. Settings: .env (see .env.example).
+name: yapyeti-web-panel
+
+services:
+  panel:
+    build:
+      context: ../..
+      dockerfile: tools/web-panel/Dockerfile
+    restart: unless-stopped
+    init: true
+    stop_grace_period: 100s # until it is known how the messages that are on their way end
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
+    mem_limit: 512m
+    environment:
+      YAPYETI_URL: ${YAPYETI_URL:?fill it in .env}
+      INSTANCE: ${INSTANCE:?fill it in .env}
+      INSTANCE_KEY: ${INSTANCE_KEY:?fill it in .env}
+      PANEL_USERS: ${PANEL_USERS:-}
+      PANEL_OWNERS: ${PANEL_OWNERS:-}
+      PANEL_URL: ${PANEL_URL:-}
+      TRUST_PROXY: ${TRUST_PROXY:-}
+      SESSION_HOURS: ${SESSION_HOURS:-}
+      POLL_SECONDS: ${POLL_SECONDS:-}
+      PHONE_PAGE_URL: ${PHONE_PAGE_URL:-}
+      HOST: 0.0.0.0
+    ports:
+      - '127.0.0.1:8096:8096' # for the proxy with HTTPS
+    logging:
+      options: { max-size: 10m, max-file: '3' }

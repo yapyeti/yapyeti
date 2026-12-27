@@ -1,0 +1,7 @@
+.git
+.omc
+.env
+node_modules
+dist
+report
+test/load/report

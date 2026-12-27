@@ -1,0 +1,12 @@
+{
+  "tests": {},
+  "image": {},
+  "dependencies": {},
+  "secrets": {
+    "097867895f3432b4b1ec19ca48e81f02c9f7887e:patches/baileys+7.3.0.patch:facebook-access-token:12": "not a key of ours: the public token of the catalogs that WhatsApp Web ships to every browser, see patches/README.md",
+    "097867895f3432b4b1ec19ca48e81f02c9f7887e:test/integration/env.ts:generic-api-key:10": "made up: the global key of the server that the integration tests start",
+    "097867895f3432b4b1ec19ca48e81f02c9f7887e:test/unit/voip-bridge-framer.test.ts:generic-api-key:66": "made up: a token whose signature has 4 characters",
+    "097867895f3432b4b1ec19ca48e81f02c9f7887e:test/unit/voip-connector.test.ts:generic-api-key:746": "made up: the example of a WebSocket key in RFC 6455"
+  },
+  "load": {}
+}

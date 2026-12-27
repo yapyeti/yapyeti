@@ -40,7 +40,7 @@ An address that redirects with `301`, `302` or `303` loses the event: write the 
 
 Only the status counts: 2xx means delivered. The rest of the answer is not read.
 
-Any other status, or no answer in 30 seconds, is tried again: up to 10 attempts, the first after 5 seconds and each one later
+Any other status, or no answer in 60 seconds, is tried again: up to 10 attempts, the first after 5 seconds and each one later
 than the one before, up to 5 minutes. **`400`, `401`, `403`, `404` and `422` are not tried again**, and that event is lost: while
 your server is not ready, answer `503`. The variables `WEBHOOK_RETRY_*` and `WEBHOOK_REQUEST_TIMEOUT_MS` change all this.
 

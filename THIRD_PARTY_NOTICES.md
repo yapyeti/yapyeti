@@ -39,3 +39,9 @@ SOFTWARE.
 `src/utils/use-multi-file-auth-state-provider-files.ts` comes from
 [CodeChat WhatsApp API](https://github.com/code-chat-br/whatsapp-api), by Cleber Wilson, under the Apache License 2.0. Its
 notice is at the top of the file. See also [NOTICE](./NOTICE).
+
+## Saira
+
+`saira-latin.woff2`, in `tools/voip-browser-phone/page` and in `tools/web-panel/page`, is the Latin part of
+[Saira](https://github.com/Omnibus-Type/Saira), by The Saira Project Authors, under the SIL Open Font License 1.1. Its text
+goes with each one: in `tools/voip-browser-phone/page/OFL-Saira.txt`, and at the top of `tools/web-panel/page/saira.css`.

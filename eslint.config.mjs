@@ -1,3 +1,4 @@
+// Modified by the YapYeti contributors, 2026. Based on Evolution API 2.4.0.
 import js from '@eslint/js';
 import importX from 'eslint-plugin-import-x';
 import prettierRecommended from 'eslint-plugin-prettier/recommended';
@@ -7,7 +8,7 @@ import tseslint from 'typescript-eslint';
 
 export default tseslint.config(
   {
-    ignores: ['dist/**', 'node_modules/**', 'prisma/**', 'test/**', 'eslint.config.mjs', 'commitlint.config.js'],
+    ignores: ['dist/**', 'sdk/typescript/dist/**', 'tools/mcp-server/dist/**', 'node_modules/**', 'prisma/**', 'test/**', 'eslint.config.mjs', 'commitlint.config.js'],
   },
   js.configs.recommended,
   ...tseslint.configs.recommended,
@@ -51,5 +52,10 @@ export default tseslint.config(
       '@typescript-eslint/no-unused-expressions': 'off',
       'prettier/prettier': ['error', { endOfLine: 'auto' }],
     },
+  },
+  {
+    // These are projects apart, with their own tsconfig.json. No rule here needs the types.
+    files: ['sdk/**', 'tools/mcp-server/**'],
+    languageOptions: { parserOptions: { project: null } },
   },
 );

@@ -1,5 +1,29 @@
 <!-- Modified by the YapYeti contributors, 2026. Based on Evolution API 2.4.0. -->
 
+# 3.1.0
+
+The server does the same as in 3.0.2. What is new are programs that run apart, and whoever does not install them notices nothing.
+
+**Coming from 3.0.2**, [update it as always](docs/operations.md#update). There are no new settings, no migration and nothing to change in your programs. If you come from another version, read also the notes of the ones in between.
+
+### Added
+
+- **A client for TypeScript**, in `sdk/typescript`: every route of the API as a method with types, and the check of the events that arrive with `jwt_key`. It is a package apart, which is not published yet, and nothing changes in the server. See [its guide](sdk/typescript/README.md).
+- **An MCP server**, in `tools/mcp-server`, with which Claude or another AI uses the WhatsApp of one instance. It only reads until its owner lists the numbers that it can write to or call, with a limit an hour and a day. It runs on the computer of whoever uses it, and nothing changes in the server. See [its guide](tools/mcp-server/README.md), and what it says of messages with hidden orders.
+- **A phone in the browser.** People open a page, sign in, and call and answer on the WhatsApp of an instance with their microphone. It is a service apart, in `tools/voip-browser-phone`, and nothing changes for whoever does not install it. With the real WhatsApp, only a short outgoing call is verified. See [docs/voice/browser-phone.md](docs/voice/browser-phone.md).
+- **A panel in the browser.** People sign in with a user and a password, see if WhatsApp is connected, read the chats and answer with text, and the key of the instance never reaches the browser. It is a service apart, in `tools/web-panel`, and nothing changes for whoever does not install it. The page is in English and Spanish, with a light and a dark theme. It is a first version: neither the real WhatsApp nor its image of Docker is verified. See [docs/web-panel.md](docs/web-panel.md).
+
+### Fixed
+
+- **`/docs` says what `POST /webhook/meta` and `POST /webhook/evohub` take.** They seemed to take nothing. The routes are the same.
+
+### Documentation
+
+- **A guide for each thing that you want to do**, in [docs/README.md](docs/README.md): link a number, send and receive, receive events on your server, answer calls with an AI, use it from your code, and [put it in production](docs/production.md). Each step says what you should see, and what to do if you do not see it. The tests follow them as they are written, over a simulated WhatsApp.
+- **[Problems and what to do](docs/troubleshooting.md)**: look for the message that you see, and it says why it comes and how to fix it.
+- **A webhook waits 60 seconds for the answer of your server**, `WEBHOOK_REQUEST_TIMEOUT_MS`. [Webhook delivery](docs/webhook-delivery.md#answer) said 30.
+- **How to [test a change](docs/testing/README.md#test-your-change)** before a pull request: the commands, in order, and what else to run for a guide, for the installation or for the speed.
+
 # 3.0.2
 
 **Update to this version**: it has a security fix, the first of the list. It has no new settings and no migration.

@@ -1,0 +1,11 @@
+# Instead of the .dockerignore of YapYeti, which leaves `sdk` out.
+*
+!LICENSE
+!NOTICE
+!TRADEMARKS.md
+!sdk/typescript
+!tools/web-panel
+**/node_modules
+**/dist
+**/.env
+**/.env.*

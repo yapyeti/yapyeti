@@ -1,0 +1,29 @@
+{
+  "name": "@yapyeti/sdk",
+  "version": "0.1.0",
+  "private": true,
+  "description": "TypeScript client for YapYeti, the REST API for WhatsApp based on Evolution API",
+  "license": "SEE LICENSE IN LICENSE",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "NOTICE",
+    "TRADEMARKS.md"
+  ],
+  "sideEffects": false,
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {
+    "build": "rm -rf dist && tsc -p .",
+    "prepack": "npm run build && cp ../../LICENSE ../../NOTICE ../../TRADEMARKS.md ."
+  }
+}

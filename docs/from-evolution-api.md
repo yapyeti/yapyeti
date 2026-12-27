@@ -42,14 +42,14 @@ echo "PROJECT=$PROJECT BACKUP=$BACKUP OLD=$OLD"
 ```
 
 **Write down the three values**: you need them to go back. If it does not print them, solve the error and run it again. Do the
-rest in this same terminal. If your containers have other names, change them in the orders.
+rest in this same terminal. If your containers have other names, change them in the commands.
 
 ## 2. Stop it and make a copy
 
 Everything is copied with the API stopped, so that the database and Redis are of the same moment. **Redis has the only
 copy of the encryption keys** of each session: without it, a copy of the database is not enough.
 
-**These orders copy only the PostgreSQL and the Redis of this `docker-compose.yaml`.** If `DATABASE_CONNECTION_URI` or
+**These commands copy only the PostgreSQL and the Redis of this `docker-compose.yaml`.** If `DATABASE_CONNECTION_URI` or
 `CACHE_REDIS_URI` in your `.env` point to another server, that one is not copied: with the API stopped, copy it with its own tools.
 
 **Do this step only once**, before step 3. The block stops at the first error, and it never writes over another copy:
@@ -76,7 +76,7 @@ copy of the encryption keys** of each session: without it, a copy of the databas
 
 It keeps your image as `evolution-api:before`, because `latest` can change, and reads the whole copy at the end. **Go on only if it
 says `copy good`.** If not, `docker compose up -d api` starts the old one again. Look at the error and at the free space of the disk,
-and begin again at the order of step 1 that makes the folder, which will have another name.
+and begin again at the command of step 1 that makes the folder, which will have another name.
 
 The copy holds your keys, sessions and messages. Keep it where nobody else can read it.
 
@@ -86,7 +86,8 @@ Now remove the containers. **Without `-v`**, which would delete the data:
 docker compose down --remove-orphans
 ```
 
-`--remove-orphans` also removes the panel of port 3000, if it is there. YapYeti has no panel.
+`--remove-orphans` also removes the panel of port 3000, if it is there. YapYeti does not include that panel: [the one
+for the chats](web-panel.md) is installed apart.
 
 ## 3. Download YapYeti with your settings
 
@@ -102,7 +103,7 @@ install -m 600 "$BACKUP/.env" .env &&
 printf '\nCOMPOSE_PROJECT_NAME=%s\n' "$PROJECT" >> .env
 ```
 
-The first order that fails stops the rest. **Solve the error before you go on**, and run it all again. If it says
+The first command that fails stops the rest. **Solve the error before you go on**, and run it all again. If it says
 `write ... first`, it is a new terminal: `export` the three values that step 1 printed. If it says that `yapyeti` already exists,
 give that folder another name first.
 
@@ -189,7 +190,7 @@ curl http://localhost:8080
 curl http://localhost:8080/instance/fetchInstances -H "apikey: $KEY"
 ```
 
-**With many messages the migration can take longer than `--wait` waits**, some four minutes, and the order ends saying
+**With many messages the migration can take longer than `--wait` waits**, some four minutes, and the command ends saying
 `unhealthy`. Do not stop it: follow it with `docker compose logs -f api` until it says `HTTP - ON: 8080`. Stopping it halfway
 can leave it without starting: see [If the migration stops halfway](operations.md#if-the-migration-stops-halfway).
 
@@ -289,7 +290,7 @@ and `/server/ok`. If something watched those two, use `GET /`.
 - Coming from 2.3.x to 3.0.0 or 3.0.1, the quotes and mentions of photos, audios, videos and documents are only in
   `data.message.<type>Message.contextInfo`. Since 3.0.2 they are also in `data.contextInfo`, as before.
 - Coming from 2.3.x, a message of a chat with disappearing messages comes without the `ephemeralMessage` around it.
-- The `User-Agent` of the webhooks is `YapYeti-Webhook/3.0.2`.
+- The `User-Agent` of the webhooks is `YapYeti-Webhook/<version>`.
 
 **Your data:** the memory of checked numbers (`IsOnWhatsapp`) starts empty, and fills up again with use. A copy of an API key
 that the sessions of the bots kept is deleted; nothing read it.
@@ -305,7 +306,7 @@ that the sessions of the bots kept is deleted; nothing read it.
 4. `npm run db:deploy` migrates the database. Then start it and check, as in step 6.
 
 To go back, delete the database, create it empty, and restore the copy with the tool that you made it with. Restore Redis and
-`instances` too. The orders of [Go back](#go-back) are only for PostgreSQL with Docker.
+`instances` too. The commands of [Go back](#go-back) are only for PostgreSQL with Docker.
 
 ## MySQL
 
@@ -322,4 +323,4 @@ SELECT labelId, instanceId, COUNT(*) FROM Label GROUP BY labelId, instanceId HAV
 If it gives any row, leave only one of each before you start YapYeti.
 
 To go back, delete the database, create it empty, and restore the copy with the tool that you made it with. Restore Redis and
-`instances` too. The orders of [Go back](#go-back) are only for PostgreSQL with Docker.
+`instances` too. The commands of [Go back](#go-back) are only for PostgreSQL with Docker.

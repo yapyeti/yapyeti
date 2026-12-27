@@ -1,0 +1,147 @@
+{
+  "limits": {
+    "send, 1 instance: failed": {
+      "limit": 0,
+      "unit": "",
+      "why": "Below its capacity, no send fails."
+    },
+    "send, 1 instance: not sent in time": {
+      "limit": 0,
+      "unit": "",
+      "why": "k6 has 200 clients: if they are not enough, the API is seconds behind.",
+      "timing": true
+    },
+    "send, 10 instances: failed": {
+      "limit": 0,
+      "unit": "",
+      "why": "Below its capacity, no send fails."
+    },
+    "send, 10 instances: not sent in time": {
+      "limit": 0,
+      "unit": "",
+      "why": "k6 has 200 clients: if they are not enough, the API is seconds behind.",
+      "timing": true
+    },
+    "send, 50 instances: failed": {
+      "limit": 0,
+      "unit": "",
+      "why": "Below its capacity, no send fails."
+    },
+    "send, 50 instances: not sent in time": {
+      "limit": 0,
+      "unit": "",
+      "why": "k6 has 200 clients: if they are not enough, the API is seconds behind.",
+      "timing": true
+    },
+    "read: wrong answers": {
+      "limit": 0,
+      "unit": "",
+      "why": "Every read knows what must come back."
+    },
+    "isolation: answers with data of another customer": {
+      "limit": 0,
+      "unit": "",
+      "why": "Once is a leak."
+    },
+    "isolation: another customer let in": {
+      "limit": 0,
+      "unit": "",
+      "why": "Once is a leak."
+    },
+    "isolation: failed": {
+      "limit": 0,
+      "unit": "",
+      "why": "An answer without its own data would make the check of the other one's worthless."
+    },
+    "calls: beyond the limit": {
+      "limit": 0,
+      "unit": "",
+      "why": "Calls that arrive together cannot share the last place."
+    },
+    "calls: refused below the limit": {
+      "limit": 0,
+      "unit": "",
+      "why": "The places that are paid for can be used."
+    },
+    "calls: places not given back": {
+      "limit": 0,
+      "unit": "",
+      "why": "Otherwise the instance ends up unable to call."
+    },
+    "wrong keys: let in": {
+      "limit": 0,
+      "unit": "",
+      "why": "Once is a break-in."
+    },
+    "large bodies without a key: not refused": {
+      "limit": 0,
+      "unit": "",
+      "why": "Without a key, nothing is accepted."
+    },
+    "webhooks, healthy next to dead ones: lost": {
+      "limit": 0,
+      "unit": "",
+      "why": "The webhook of a customer does not depend on the one of another."
+    },
+    "webhooks: failed": {
+      "limit": 0,
+      "unit": "",
+      "why": "A webhook never makes a send fail."
+    },
+    "webhooks: events in the wrong address": {
+      "limit": 0,
+      "unit": "",
+      "why": "Once is a leak."
+    },
+    "crashes of the server": {
+      "limit": 0,
+      "unit": "",
+      "why": "A restart disconnects every instance."
+    },
+    "soak: failed": {
+      "limit": 0,
+      "unit": "",
+      "why": "Below its capacity, nothing fails."
+    },
+    "large bodies: another customer fails": {
+      "limit": 0,
+      "unit": "",
+      "why": "Nobody can stop another customer."
+    },
+    "large bodies with a key: not refused": {
+      "limit": 0,
+      "unit": "",
+      "why": "A customer has a limit too."
+    },
+    "send: accepted and never sent": {
+      "limit": 0,
+      "unit": "",
+      "why": "A 201 says that the text left for WhatsApp."
+    },
+    "soak: accepted and never sent": {
+      "limit": 0,
+      "unit": "",
+      "why": "A 201 says that the text left for WhatsApp."
+    },
+    "soak: not sent in time": {
+      "limit": 0,
+      "unit": "",
+      "why": "k6 has 100 clients: if they are not enough, the API is seconds behind."
+    },
+    "webhooks: slow or dead ones that got nothing": {
+      "limit": 0,
+      "unit": "",
+      "why": "Without them, the healthy ones would have nothing next to them."
+    },
+    "more scenarios: did not finish": {
+      "limit": 0,
+      "unit": "",
+      "why": "One that breaks after its measures would look healthy."
+    },
+    "calls: rounds that broke": {
+      "limit": 0,
+      "unit": "",
+      "why": "One that breaks has not checked its limits."
+    }
+  }
+}

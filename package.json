@@ -1,6 +1,6 @@
 {
   "name": "yapyeti",
-  "version": "3.0.2",
+  "version": "3.1.0",
   "private": true,
   "description": "REST API for WhatsApp, based on Evolution API",
   "main": "./dist/main.js",
@@ -13,8 +13,9 @@
     "test": "vitest run",
     "test:integration": "vitest run --config vitest.integration.config.ts",
     "openapi:check": "vitest run test/unit/openapi",
-    "lint": "eslint --fix src",
-    "lint:check": "eslint src",
+    "sdk:generate": "vitest run test/unit/openapi-sdk -t 'is up to date' --update",
+    "lint": "eslint --fix src sdk/typescript tools/mcp-server",
+    "lint:check": "eslint src sdk/typescript tools/mcp-server",
     "commit": "cz",
     "commitlint": "commitlint --edit",
     "db:generate": "node runWithProvider.js \"npx prisma generate --schema ./prisma/DATABASE_PROVIDER-schema.prisma\"",
@@ -156,6 +157,8 @@
     "@commitlint/cli": "^21.0.2",
     "@commitlint/config-conventional": "^21.0.2",
     "@eslint/js": "^10.0.1",
+    "@modelcontextprotocol/client": "^2.6.0",
+    "@modelcontextprotocol/server": "^2.6.0",
     "@seriousme/openapi-schema-validator": "^2.12.0",
     "@types/compression": "^1.7.5",
     "@types/cors": "^2.8.17",
@@ -183,6 +186,7 @@
     "tsx": "^4.22.4",
     "typescript": "^6.0.3",
     "typescript-eslint": "^8.60.1",
-    "vitest": "4.1.12"
+    "vitest": "4.1.12",
+    "zod": "^4.6.7"
   }
 }

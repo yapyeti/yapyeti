@@ -42,7 +42,8 @@ npm run dev:server
    ```
 
    The integration tests take their servers from `DATABASE_CONNECTION_URI` and `CACHE_REDIS_URI`, and write in them. Do not
-   point them at data you want to keep.
+   point them at data you want to keep: [Test your change](docs/testing/README.md#test-your-change) has the commands to give them
+   their own, and what else to run for a guide, for the installation or for the speed.
 4. If somebody who already uses the API will notice the change, add a line to [CHANGELOG.md](./CHANGELOG.md).
 5. Write the commits as [Conventional Commits](https://www.conventionalcommits.org/), such as `fix(webhook): …`. A hook
    checks it.

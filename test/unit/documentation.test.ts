@@ -6,6 +6,8 @@ import { basename, dirname, join, normalize } from 'path';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 
 import type { LiveRoute } from '../../src/api/openapi/route-list';
+import { journey } from '../guides/journey.mjs';
+import { blocksOf, stepsOf } from '../guides/steps.mjs';
 
 // The real routers, without the server behind them.
 vi.mock('@api/server.module', async () => {
@@ -26,7 +28,7 @@ const filesOf = (folder: string): string[] =>
 
 const inTools = filesOf('tools');
 const guides = [
-  ...['README.md', 'CONTRIBUTING.md', 'AGENTS.md', 'SECURITY.md', 'patches/README.md'],
+  ...['README.md', 'CONTRIBUTING.md', 'AGENTS.md', 'SECURITY.md', 'patches/README.md', 'sdk/typescript/README.md'],
   ...filesOf('docs').filter((file) => file.endsWith('.md')),
   ...inTools.filter((file) => file.endsWith('.md')),
 ];
@@ -48,11 +50,14 @@ const notHere: Record<string, Record<string, string>> = {
     'CHANGES-FROM-EVOLUTION.md': 'is written when a version is published',
     EAI_AGAIN: 'an error of the network, as npm writes it',
   },
+  'docs/troubleshooting.md': { 'POST /': 'how the server answers to an address that it does not have' },
   'docs/voice/retell.md': { asterisk: 'a service of the connector of the Asterisk guide, where this one starts' },
   'docs/voice/connector-protocol.md': { 'GET /path': 'the address of the connector, that each one chooses' },
 };
 /** What the connectors of `tools/` serve, and the API does not. */
 const ofConnectors = ['/call'];
+/** The routes of the panel, which its own test compares with this document. */
+const ofPanel = 'tools/web-panel/API.md';
 
 /** Everything that `find` gives for each guide and `isReal` does not know, as "file: name". */
 const unknownIn = (
@@ -73,6 +78,8 @@ const blocks = (content: string, language: string) =>
   [...content.matchAll(/^( *)```(\w+)\n([\s\S]*?)^ *```/gm)]
     .filter(([, , name]) => name === language)
     .map(([, indent, , body]) => body.replace(new RegExp(`^${indent}`, 'gm'), ''));
+/** The text of a guide, without its blocks of code. */
+const blocksOut = (content: string) => content.replace(/^ *```[\s\S]*?^ *```/gm, '');
 /** The commands of a guide, one per line. */
 const commands = (content: string) =>
   blocks(content, 'bash').flatMap((block) => block.replace(/\\\n\s*/g, ' ').split('\n'));
@@ -80,7 +87,7 @@ const commands = (content: string) =>
 describe('the links of the guides', () => {
   const anchorsOf = (file: string) => {
     const seen: Record<string, number> = {};
-    return all(read(file).replace(/^ *```[\s\S]*?^ *```/gm, ''), /^#{1,6} (.+)$/gm).map((title) => {
+    return all(blocksOut(read(file)), /^#{1,6} (.+)$/gm).map((title) => {
       const slug = title
         .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
         .toLowerCase()
@@ -123,8 +130,29 @@ describe('the variables and events of the guides', () => {
     ].filter((file) => statSync(file).size < 2_000_000);
     const known = new Set(sources.flatMap((file) => read(file).match(/[A-Z][A-Z0-9_]+/g) ?? []));
     const names = (content: string) => all(content, /\b([A-Z][A-Z0-9]*_[A-Z0-9_]*[A-Z0-9])\b/g);
+    /** The ones that a command of the guide sets and another one uses, as `INSTANCE_KEY`. */
+    const isOfShell = (name: string, file: string) =>
+      new RegExp(`^ *(export )?${name}=`, 'm').test(text[file]) && new RegExp(`\\$\\{?${name}\\b`).test(text[file]);
 
-    expect(unknownIn(names, (name) => known.has(name))).toEqual([]);
+    expect(unknownIn(names, (name, file) => known.has(name) || isOfShell(name, file))).toEqual([]);
+  });
+
+  it('are read by a program, when the guide says to write them in `.env`', () => {
+    const programs = [...filesOf('src'), ...inTools].filter((file) => /\.(ts|js|mjs|sh)$/.test(file)).map(read);
+    const files = ['docker-compose.yaml', ...inTools.filter((file) => /compose.*\.ya?ml$/.test(file))].map(read);
+    const names = programs.flatMap((content) => [
+      ...all(content, /\benv\??\.([A-Z][A-Z0-9_]+)/g),
+      ...all(content, /const \{([^}]*)\} = process\.env/g).flatMap((list) => list.match(/[A-Z][A-Z0-9_]+/g) ?? []),
+    ]);
+    const known = new Set([...names, ...files.flatMap((content) => all(content, /\$\{([A-Z][A-Z0-9_]+)/g))]);
+    // In the guides that this repository follows, what goes in `.env` has a block of its own.
+    const written = (content: string) =>
+      [...blocks(content, 'env'), ...all(blocksOut(content), /`([A-Z][A-Z0-9_]+=[^`\s]*)`/g)].flatMap((lines) =>
+        all(lines, /^([A-Z][A-Z0-9_]+)=/gm),
+      );
+
+    expect(Object.values(text).flatMap(written).length).toBeGreaterThan(30);
+    expect(unknownIn(written, (name) => known.has(name))).toEqual([]);
   });
 });
 
@@ -198,7 +226,7 @@ describe('the commands of the guides', () => {
     const names = (content: string) =>
       all(
         content,
-        /(?:--volumes-from|--network|docker (?:logs|rm|exec|stop)|docker inspect[^`\n]*?(?<=['"])) ([\w-]+)/g,
+        /(?:--volumes-from|--network|docker (?:logs|rm -f|rm|exec|stop)|docker inspect[^`\n]*?(?<=['"])) (\w[\w-]*)/g,
       );
     const started = Object.values(text).flatMap((content) => all(content, /--name ([\w-]+)/g));
     const existing = new Set([...started, ...all(compose, /^ +(?:container_name|name): ([\w-]+)$/gm)]);
@@ -231,8 +259,9 @@ describe('the routes of the guides', () => {
       [...content.matchAll(/\b(GET|POST|PUT|PATCH|DELETE) `?(\/[\w/:{}-]*)/g)].map(
         ([, method, path]) => `${method} ${path}`,
       );
-    const isRoute = (name: string) => {
+    const isRoute = (name: string, file: string) => {
       const [method, path] = name.split(' ');
+      if (file === ofPanel && path.startsWith('/api/')) return true;
       return ofConnectors.includes(path) || Boolean(routeOf(method, path));
     };
     expect(Object.values(text).flatMap(named).length).toBeGreaterThan(20);
@@ -261,6 +290,10 @@ describe('the routes of the guides', () => {
 
   it('take what the examples send', async () => {
     const { dryRun } = await import('../support/dry-run');
+    const { areas } = await import('../../src/api/openapi/areas');
+    // What a route reads and its validator does not look at.
+    const uncheckedOf = ({ method, path }: LiveRoute) =>
+      Object.keys(areas.map(({ routes }) => routes[`${method} ${path}`]).find(Boolean)?.unchecked ?? {});
     const problems: string[] = [];
     let checked = 0;
 
@@ -268,6 +301,8 @@ describe('the routes of the guides', () => {
       for (const command of commands(content).filter((line) => /\bcurl /.test(line))) {
         const [, path] = command.match(/(?:localhost:8080|\$URL)(\/[^\s"'?]*)?/) ?? [];
         if (!/localhost:8080|\$URL/.test(command)) continue;
+        // A page, which takes nothing.
+        if (path === '/docs') continue;
         const method = command.match(/-X (\w+)/)?.[1] ?? 'GET';
         const route = routeOf(method, (path ?? '/').replace('$INSTANCE', 'support'));
         if (!route) {
@@ -275,9 +310,12 @@ describe('the routes of the guides', () => {
           continue;
         }
 
-        const body = command.match(/-d '([^']*)'/)?.[1].replace(/<[^>]*>/g, 'something');
+        // What the reader writes, as `<token>`, or a variable of the terminal, as `'"$TOKEN"'`.
+        const body = command.match(/-d '((?:'"\$\w+"'|[^'])*)'/)?.[1].replace(/<[^>]*>|'"\$\w+"'/g, 'something');
         const query = Object.fromEntries(new URLSearchParams(command.match(/\?([^"'\s]+)/)?.[1]));
-        const data = body ? JSON.parse(body) : query;
+        // The file goes apart from the fields.
+        const fields = [...command.matchAll(/-F (\w+)=(?!@)'?([^'\s]+)/g)].map(([, name, value]) => [name, value]);
+        const data = body ? JSON.parse(body) : { ...query, ...Object.fromEntries(fields) };
         const { schemas, statuses } = await dryRun(route, data);
         // Some routes look at the data by themselves, without a schema.
         problems.push(
@@ -291,7 +329,7 @@ describe('the routes of the guides', () => {
           const { errors } = validate({ ...instance, ...data }, schema);
           problems.push(...errors.map((error) => `${file}: ${method} ${path}: ${error.stack}`));
           // A name that the schema does not know is ignored by the server, and the reader never learns it.
-          const extra = unknownFields(data, schema);
+          const extra = unknownFields(data, schema).filter((key) => !uncheckedOf(route).includes(key));
           problems.push(...extra.map((key) => `${file}: ${method} ${path} does not know "${key}"`));
         }
       }
@@ -299,5 +337,99 @@ describe('the routes of the guides', () => {
 
     expect(problems).toEqual([]);
     expect(checked).toBeGreaterThan(15);
+  });
+});
+
+describe('the guides by case', () => {
+  const index = blocksOut(read('docs/README.md')).split('\n## What do you want to do?\n')[1].split('\n## ')[0];
+  const cases = [...index.matchAll(/^\| (?!I want to|---)(.+?) \| (.+?) \|$/gm)].map(([, name, guide]) => ({
+    name,
+    guide,
+  }));
+
+  it('are the things that people come for, two links away from the README', () => {
+    expect(text['README.md']).toContain('](docs/README.md)');
+    expect(cases.map(({ name }) => name)).toEqual([
+      'Install it',
+      'Link a number',
+      'Send and receive messages',
+      'Receive events on my server',
+      'Answer calls with an AI',
+      'Connect my PBX',
+      'Call and answer from a page',
+      'Read the chats and answer from a page',
+      'Use it from my code',
+      'Give it to an AI',
+      'Come from Evolution API',
+      'Put it in production',
+      'Update it, or go back',
+    ]);
+    expect(cases.filter(({ guide }) => !/\]\((?!https?:)[^)]+\)/.test(guide))).toEqual([]);
+  });
+
+  const followed = [...new Set(journey.map(({ guide }) => guide))];
+
+  it('are followed by a test, all the new ones', () => {
+    const own = guides.filter((file) => file.startsWith('docs/guides/') || file === 'docs/production.md');
+    expect(own.length).toBeGreaterThan(5);
+    expect(own.filter((file) => !followed.includes(file))).toEqual([]);
+    // Whole: a block that no reader could use would throw here.
+    for (const file of own) expect(stepsOf(text[file]).length, file).toBeGreaterThan(3);
+  });
+
+  it('can be pasted in zsh too, which takes a comment for a command and a ? for the name of a file', () => {
+    const wrong = followed.flatMap((file) =>
+      blocksOf(text[file])
+        .filter(
+          ({ language, code }) =>
+            language === 'bash' && (/^\s*#/m.test(code) || /(?<!["\w=/:.-])https?:[^\s"']*\?/.test(code)),
+        )
+        .map(({ line }) => `${file}:${line}`),
+    );
+    expect(wrong).toEqual([]);
+  });
+});
+
+describe('the messages of the guides', () => {
+  /** What another program says, and which one. */
+  const ofOthers: Record<string, string> = {
+    'The container name "/receiver" is already in use': 'Docker',
+    'network yapyeti-connectors not found': 'Docker',
+    'connect ECONNREFUSED': 'Node.js, about the server of the file',
+    'Connection refused': 'Python',
+    'Refused: 401': 'send.py, of the guide',
+    'Refused: 429': 'send.py, of the guide',
+    "KeyError: 'YAPYETI_URL'": 'Python',
+    'docker logs receiver': 'a command of the guide',
+    'Waiting for events': 'receive.mjs, of the guide',
+    'No answer:': 'send.py, of the guide',
+    'port is already allocated': 'Docker',
+    'address already in use': 'Docker',
+    'write your own in .env': 'docker-compose.yaml',
+    'npm ci': 'a command',
+  };
+  const said = [...['src', 'Docker'].flatMap(filesOf), 'node_modules/jsonschema/lib/attribute.js']
+    .map(read)
+    .join('\n')
+    // What a comment says, nobody reads in an answer.
+    .replace(/^\s*(?:\/\/|\/?\*).*$/gm, '')
+    .replace(/['"`]\s*\+\s*['"`]/g, '');
+  /** The code in the first column of the tables of problems, which begin with "What you see". */
+  const shown = (content: string) =>
+    [...blocksOut(content).matchAll(/^\| What you see .*\n\|[-|]+\n((?:\|.*\n)+)/gm)]
+      .flatMap(([, rows]) => rows.split('\n').map((row) => row.split(' | ')[0]))
+      .flatMap((cell) => all(cell, /`([^`]+)`/g).filter((code) => code.includes(' ')));
+  /** The parts of a message that do not change: without the names, the numbers and the rest that the program puts in it. */
+  const partsOf = (message: string) =>
+    message
+      .split(/\.\.\.|"support"|\d+|[()"]|\b(?:GET|POST|DELETE)\b|\b(?:allowedDestinations|autoAnswerNumbers)\b/)
+      .map((part) => part.replace(/^[\s:]+|[\s:]+$/g, ''))
+      .filter((part) => part.length > 3);
+
+  it('are said by the program', () => {
+    expect(Object.values(text).flatMap(shown).length).toBeGreaterThan(40);
+    expect(
+      unknownIn(shown, (message) => message in ofOthers || partsOf(message).every((part) => said.includes(part))),
+    ).toEqual([]);
   });
 });

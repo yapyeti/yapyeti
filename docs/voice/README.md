@@ -9,6 +9,8 @@ and sends back what must be heard.
   for a transfer. The one of 3.0.0 is verified with the real WhatsApp: an incoming call that the agent answers, an outgoing
   call, and a transfer asked for with the API. A transfer that the agent asks for, the reason of a failure in the log and
   the ping are not verified with a real LiveKit server.
+- [A phone in the browser](browser-phone.md): people call and answer from a page, with their microphone. With the
+  real WhatsApp, only a short outgoing call is verified.
 - [Asterisk](asterisk.md): a PBX with its phones, or a SIP line. It can also
   [transfer the call to a phone](asterisk.md#transfer-a-call-to-a-phone). A line of a real provider is not verified.
 - [Retell](retell.md): an agent of Retell, through Asterisk. Not verified with the real service.

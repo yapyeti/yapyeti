@@ -1,0 +1,80 @@
+# The bench of the load: the production image over a simulated WhatsApp, with its own Postgres and Redis.
+# The network is internal: nothing here can reach the internet or be reached from outside.
+# Used by test/load/gate.sh, which builds the images. API_IMAGE and GATE_IMAGE are theirs.
+name: ${LOAD_PROJECT:-evolution-load}
+
+# Often until it starts, and then almost never: each check starts a process on the machine being measured.
+x-once-started: &once_started { interval: 1h, start_period: 3m, start_interval: 2s }
+
+services:
+  pg:
+    image: postgres:16.16-alpine@sha256:e7642ac3e515e24afb33f63eb6a21f3326e4c0ae6110129f5ef206ee48502c93
+    environment: { POSTGRES_USER: evo, POSTGRES_PASSWORD: evo, POSTGRES_DB: evolution }
+    command: ['postgres', '-c', 'shared_buffers=512MB', '-c', 'max_connections=100']
+    # In memory: the disk of the machine is not what is being measured.
+    tmpfs: [/var/lib/postgresql/data]
+    shm_size: 512m
+    networks: [bench]
+    healthcheck: { test: ['CMD', 'pg_isready', '-U', 'evo', '-d', 'evolution'], <<: *once_started }
+
+  redis:
+    image: redis:7.4.12-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
+    command: ['redis-server', '--save', '', '--appendonly', 'no']
+    networks: [bench]
+    healthcheck: { test: ['CMD', 'redis-cli', 'ping'], <<: *once_started }
+
+  sink:
+    image: ${GATE_IMAGE:?run it with test/load/gate.sh load}
+    command: ['node', 'test/load/support/sink.mjs']
+    networks: [bench]
+
+  api:
+    image: ${API_IMAGE:?run it with test/load/gate.sh load}
+    # A crash must show as a crash of one scenario, not as the end of the run.
+    restart: unless-stopped
+    networks: [bench]
+    # Without internet, a name from outside takes five seconds to fail, and meanwhile no other name can be looked up.
+    dns_opt: ['timeout:2', 'attempts:4']
+    depends_on: { pg: { condition: service_healthy }, redis: { condition: service_healthy } }
+    # The documented settings, and over them the ones of the bench.
+    env_file: ../../.env.example
+    environment:
+      SERVER_URL: http://api:8080
+      SERVER_PORT: '8080'
+      DATABASE_PROVIDER: postgresql
+      DATABASE_CONNECTION_URI: postgresql://evo:evo@pg:5432/evolution?schema=evolution_api
+      CACHE_REDIS_ENABLED: 'true'
+      CACHE_REDIS_URI: redis://redis:6379/6
+      AUTHENTICATION_API_KEY: ${LOAD_API_KEY:?}
+      TELEMETRY_ENABLED: 'false'
+      LOG_LEVEL: ERROR
+      LOG_BAILEYS: silent
+      DEL_INSTANCE: 'false'
+      VOIP_ENABLED: 'true'
+      VOIP_MAX_CONCURRENT_CALLS: '10'
+    healthcheck:
+      test: ['CMD-SHELL', 'nc -z 127.0.0.1 8080 && nc -z 127.0.0.1 18090']
+      <<: *once_started
+
+  runner:
+    image: ${GATE_IMAGE:?run it with test/load/gate.sh load}
+    profiles: [run]
+    networks: [bench]
+    depends_on: { api: { condition: service_healthy }, sink: { condition: service_started } }
+    entrypoint: ['node', 'test/load/run.mjs']
+    environment:
+      LOAD_API_KEY: ${LOAD_API_KEY:?}
+      LOAD_SITE: ${LOAD_SITE:?the machine that measures, one of test/load/limits}
+      DATABASE_CONNECTION_URI: postgresql://evo:evo@pg:5432/evolution?schema=evolution_api
+      REDIS_HOST: redis
+      REPORT_PATH: /report
+    volumes:
+      - ${REPORT_DIR:-./report}:/report
+      # More scenarios, kept out of the repository: see test/load/README.md.
+      - ${EXTRA_SCENARIOS:-./scenarios}:/extra:ro
+
+networks:
+  bench:
+    internal: true
+    # Addresses that nobody uses (RFC 7526). They are not private, so the API filters its requests as in production.
+    ipam: { config: [{ subnet: 192.88.99.0/24 }] }

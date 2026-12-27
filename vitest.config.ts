@@ -20,6 +20,8 @@ export default defineConfig({
   resolve: {
     alias: [
       { find: /^@prisma\/client$/, replacement: root('./prisma/generated/client/client.ts') },
+      // The MCP server uses the package, which the tests do not install.
+      { find: '@yapyeti/sdk', replacement: root('./sdk/typescript/src/index.ts') },
       { find: '@api', replacement: root('./src/api') },
       { find: '@cache', replacement: root('./src/cache') },
       { find: '@config', replacement: root('./src/config') },

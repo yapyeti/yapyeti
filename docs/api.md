@@ -95,11 +95,20 @@ If the route needs an answer from WhatsApp, add it to `test/support/documented-c
 add it to `skipped` with the reason, and write its answer in `answers.ts` from what the code returns. Nothing compares
 that one with a real answer: read the code with care.
 
+4. Write the client of `sdk/typescript` again, which takes its methods and types from here:
+
+```bash
+npm run sdk:generate
+```
+
+If two routes would have the same method, it asks for a name in `sdk/typescript/generate.ts`. A route that only reads goes in
+`READS`, in the same file, and the client repeats it when it fails. Leave out anything that sends, calls or changes something.
+
 ## What the tests check
 
 | Test | It fails when |
 |---|---|
-| `npm run openapi:check` | A route has no description, or a description has no route. A route shows no answer, and there is no reason for it. The schema or the status is not the one the route uses. An example does not pass the validator. The document is not valid OpenAPI 3.1. A route that only works in WhatsApp Web, or only in the official API, does not say so. |
+| `npm run openapi:check` | A route has no description, or a description has no route. A route shows no answer, and there is no reason for it. The schema or the status is not the one the route uses. An example does not pass the validator. The document is not valid OpenAPI 3.1. A route that only works in WhatsApp Web, or only in the official API, does not say so. The client of `sdk/typescript` is not up to date. |
 | `npm run test:integration -- openapi` | A documented example is refused, or the answer has other fields than the documented ones. A webhook receives something else than the page says. |
 
 No test reads the prose. Check `summary`, `details`, `returns` and `errors` against the code when you write them.

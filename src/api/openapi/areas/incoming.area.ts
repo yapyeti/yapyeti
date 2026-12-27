@@ -10,6 +10,34 @@ const verifyExample = {
   'hub.verify_token': 'token-of-the-server',
   'hub.challenge': '1158201444',
 };
+/** What Meta sends. The hub passes it on unchanged. */
+const metaEvents = {
+  unchecked: {
+    object: { type: 'string', description: 'Always `whatsapp_business_account`: anything else is ignored.' },
+    entry: { type: 'array', items: { type: 'object' }, description: 'What happened, as Meta writes it.' },
+  } satisfies Fields,
+  example: {
+    object: 'whatsapp_business_account',
+    entry: [
+      {
+        id: '1000000000000002',
+        changes: [
+          {
+            field: 'messages',
+            value: {
+              messaging_product: 'whatsapp',
+              metadata: { display_phone_number: '15550100000', phone_number_id: '1000000000000001' },
+              contacts: [{ profile: { name: 'Alex' }, wa_id: examples.phone }],
+              messages: [
+                { from: examples.phone, id: 'wamid.1', timestamp: '1767225600', type: 'text', text: { body: 'Hello' } },
+              ],
+            },
+          },
+        ],
+      },
+    ],
+  },
+};
 const notStored = 'The message could not be stored. Send it again later.';
 
 export const incomingArea: Area = {
@@ -66,6 +94,7 @@ export const incomingArea: Area = {
     },
     'POST /webhook/meta': {
       summary: 'Receive the events of Meta',
+      ...metaEvents,
       access:
         'Does not take the `apikey` header. With `WA_BUSINESS_APP_SECRET` on the server, it checks the `X-Hub-Signature-256` signature. Without it, anyone can write here.',
       returns: 'It was received.',
@@ -81,6 +110,7 @@ export const incomingArea: Area = {
     },
     'POST /webhook/evohub': {
       summary: 'Receive the events of the hub',
+      ...metaEvents,
       access:
         'Does not take the `apikey` header. With `EVOLUTION_HUB_WEBHOOK_SECRET` on the server, it checks the `X-Hub-Signature-256` signature. Without it, anyone can write here.',
       returns: 'It was received.',

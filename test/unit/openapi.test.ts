@@ -294,7 +294,7 @@ describe('the document', () => {
     expect(document.info.description.split('\n')[0]).toBe(notice);
     const prose = texts.map((text) => text.replace(notice, '').replace(/`[^`]*`/g, '')).filter((text) => !/^evolutionBotId$/.test(text));
     expect(prose.filter((text) => /ozeon|evolution|yapyeti/i.test(text))).toEqual([]);
-    expect(JSON.stringify(document)).not.toContain(`"${version}"`);
+    expect(JSON.stringify({ ...document, openapi: undefined })).not.toContain(`"${version}"`);
     // Made-up phones only: the range that nobody has.
     expect([...JSON.stringify(document).matchAll(/\b\d{11}(?=@s\.whatsapp)/g)].filter(([phone]) => !phone.startsWith('155501000'))).toEqual([]);
   });

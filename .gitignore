@@ -1,8 +1,17 @@
+# Modified by the YapYeti contributors, 2026. Based on Evolution API 2.4.0.
 # Repo
 Baileys
 # compiled output
 /dist
 /node_modules
+/sdk/typescript/dist
+/tools/mcp-server/dist
+/tools/mcp-server/node_modules
+/sdk/typescript/*.tgz
+# Copied there when it is packed
+/sdk/typescript/LICENSE
+/sdk/typescript/NOTICE
+/sdk/typescript/TRADEMARKS.md
 
 /Docker/.env
 

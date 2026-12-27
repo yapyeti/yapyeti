@@ -22,10 +22,18 @@ async function freePort() {
 }
 
 const bridgeEnv = { LIVEKIT_URL: 'ws://livekit.test', LIVEKIT_API_KEY: 'key', LIVEKIT_API_SECRET: 'secret', BRIDGE_TOKEN: TOKEN };
+const phoneEnv = {
+  CONNECTOR_PORT: '0',
+  INSTANCE: 'support',
+  INSTANCE_KEY: 'key',
+  // Nobody signs in here: any line with the right shape will do.
+  PHONE_USERS: `ana:scrypt:16384:${'A'.repeat(22)}:${'A'.repeat(43)}`,
+};
 const tools: Array<[string, Record<string, string>, object?]> = [
   ['voip-connector-example', {}],
   ['voip-asterisk-connector', { ASTERISK_URL: 'http://127.0.0.1:1', ASTERISK_PASSWORD: 'password' }],
   ['voip-vapi-connector', { VAPI_API_KEY: 'key', VAPI_ASSISTANT_ID: 'assistant' }],
+  ['voip-browser-phone', phoneEnv, { file: 'phone.mjs' }],
   ['voip-livekit-bridge', bridgeEnv, { file: 'bridge.mjs', imports: ['simulated-livekit.mjs'] }],
 ];
 

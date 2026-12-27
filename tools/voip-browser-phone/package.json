@@ -1,0 +1,14 @@
+{
+  "name": "yapyeti-voip-browser-phone",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "phone.mjs",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "start": "node phone.mjs",
+    "user": "node user.mjs"
+  },
+  "dependencies": { "ws": "^8.23.4" },
+  "devDependencies": { "playwright-core": "^1.61.0" }
+}

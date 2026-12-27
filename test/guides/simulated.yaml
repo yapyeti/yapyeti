@@ -1,0 +1,18 @@
+# Added to docker-compose.yaml when the guides are run with Docker: the API of the image, with the simulated WhatsApp of
+# test/support under it. The rest of what the guides start is as they say.
+services:
+  api:
+    entrypoint:
+      - /bin/bash
+      - -c
+      - >-
+        . ./Docker/scripts/deploy_database.sh && exec node --network-family-autoselection-attempt-timeout=1000
+        --import ./test/support/simulated-whatsapp.mjs --import ./test/support/simulated-voip.mjs dist/main.js
+    volumes:
+      - /source/test/support:/evolution/test/support:ro
+    environment:
+      SIMULATED_WHATSAPP_PORT: "18091"
+      SIMULATED_VOIP_PORT: "18092"
+      SIMULATED_WHATSAPP_PHONE: unlinked
+    # The API finds the other containers, and no name of the internet.
+    dns: 127.0.0.1

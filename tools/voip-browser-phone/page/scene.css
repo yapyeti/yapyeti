@@ -1,0 +1,530 @@
+/*
+ * The film of yapyeti.dev behind the phone. The layers are measured in pixels of the photo of the box, as in the landing:
+ * `--u` is what one is worth on the screen, and everything hangs from the face of the yeti. So a shot is only where that
+ * face is (`--x`, `--y`) and how close (`--z`). Only `transform` and `opacity` move.
+ */
+.stage {
+  --u: max(calc(100cqh / 1125), calc(100cqw / 1800));
+  --cut: 0.9s cubic-bezier(0.3, 0, 0.1, 1);
+
+  position: sticky;
+  z-index: 0;
+  top: 0;
+  height: var(--height);
+  margin-bottom: calc(-1 * var(--height));
+  overflow: clip;
+  background: var(--night);
+  container: stage / size;
+  pointer-events: none;
+}
+
+.stage > *,
+.stage picture,
+.stage img {
+  position: absolute;
+}
+
+.stage img {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* ---- the camera */
+
+:root {
+  --height: 100dvh;
+
+  /* The wide shot of the landing. */
+  --x: 52cqw;
+  --y: 38.7cqh;
+  --z: 0.648;
+
+  /* From the face to what must not get under the header: the roof. */
+  --over: 460;
+}
+
+[data-shot='wait'] {
+  --x: 36cqw;
+  --y: 46cqh;
+  --z: 1;
+}
+
+:is([data-shot='calling'], [data-shot='ringing']) {
+  --x: 66cqw;
+  --y: 50cqh;
+  --z: 1.16;
+}
+
+[data-shot='ring'] {
+  --x: 74cqw;
+  --y: 58.5cqh;
+  --z: 1.42;
+  --over: 370; /* only the lamp */
+}
+
+/* Under the close-up: it goes on getting closer. */
+:is([data-shot='talk'], [data-shot='muted']) {
+  --x: 67cqw;
+  --y: 42cqh;
+  --z: 1.95;
+  --over: 0;
+}
+
+.set {
+  width: 0;
+  height: 0;
+  transform: translate(var(--x), max(var(--y), 3.5rem + var(--over) * var(--z) * var(--u))) scale(var(--z));
+  transform-origin: 0 0;
+  transition: transform var(--cut);
+}
+
+.sky {
+  left: calc(-2156 * var(--u));
+  top: calc(-1367 * var(--u));
+  width: calc(4200 * var(--u));
+  height: calc(3260 * var(--u));
+}
+
+/* The photo ends before a very tall window does. */
+.sky::after {
+  content: '';
+  position: absolute;
+  inset: 99.9% 0 auto;
+  height: 50%;
+  background: var(--ground);
+}
+
+.drift {
+  left: calc(-2156 * var(--u));
+  top: calc(573 * var(--u));
+  width: calc(4200 * var(--u));
+  height: calc(520 * var(--u));
+}
+
+.booth {
+  left: calc(-824 * var(--u));
+  top: calc(-487 * var(--u));
+  width: calc(1536 * var(--u));
+  height: calc(1416 * var(--u));
+}
+
+/* ---- the light: the same photo, off, on top */
+
+.stage .dark {
+  opacity: 0;
+  transition: opacity 0.35s;
+}
+
+.booth.dark img {
+  filter: brightness(0.4) sepia(1) hue-rotate(182deg) saturate(1.5);
+}
+
+.close .dark img {
+  filter: brightness(0.44) sepia(1) hue-rotate(182deg) saturate(1.5);
+}
+
+:is([data-line='off'], [data-shot='muted']) .stage .dark {
+  opacity: 1;
+}
+
+/* Before it rings at the other side, a slow half light. */
+[data-shot='calling'] .booth.dark {
+  opacity: 0.6;
+}
+
+/* With the tone that is heard: one second in every four. */
+[data-shot='ringing'] .booth.dark {
+  animation: ringback 4s linear infinite;
+}
+
+/* With the two beeps of the ring, in every three seconds: two flashes in one second. */
+[data-shot='ring'] .booth.dark {
+  animation: ring 3s linear infinite;
+}
+
+@keyframes ringback {
+  0%, 25% { opacity: 0; }
+  38%, 94% { opacity: 0.72; }
+}
+
+@keyframes ring {
+  0%, 13% { opacity: 0; }
+  16%, 19% { opacity: 0.7; }
+  21%, 34% { opacity: 0; }
+  52%, 97% { opacity: 0.4; }
+  100% { opacity: 0; }
+}
+
+/* What the lamp throws out of the box while it rings. */
+.glow {
+  left: calc(-900 * var(--u));
+  top: calc(-820 * var(--u));
+  width: calc(1900 * var(--u));
+  height: calc(1700 * var(--u));
+  background:
+    radial-gradient(48% 24% at 53% 27%, rgb(255 226 170 / 0.75), rgb(255 176 88 / 0.3) 45%, transparent),
+    radial-gradient(40% 46% at 48% 52%, rgb(255 166 82 / 0.34), transparent);
+  opacity: 0;
+}
+
+[data-shot='ring'] .glow {
+  animation: flash 3s linear infinite;
+}
+
+@keyframes flash {
+  0%, 13% { opacity: 1; }
+  16%, 19% { opacity: 0; }
+  21%, 34% { opacity: 1; }
+  52%, 98% { opacity: 0; }
+  100% { opacity: 1; }
+}
+
+/* ---- the letters */
+
+.word {
+  position: absolute;
+  top: calc(-192.4 * var(--u));
+  background: radial-gradient(circle at var(--lamp), var(--ink-1), var(--ink-2) 18%, var(--ink-3) 48%, var(--ink-4) 88%);
+  background-clip: text;
+  color: transparent;
+  font: 170 calc(1004 * var(--u)) / 1.12 Saira, system-ui, sans-serif;
+  font-stretch: 50%;
+  letter-spacing: -0.012em;
+  white-space: nowrap;
+  transition: transform var(--cut), opacity 0.6s;
+}
+
+.first {
+  --lamp: 106% 50%;
+
+  right: calc(502 * var(--u));
+}
+
+.second {
+  --lamp: -6% 50%;
+
+  left: calc(400 * var(--u));
+}
+
+[data-shot]:not([data-shot='enter']) .word {
+  opacity: 0;
+}
+
+[data-shot]:not([data-shot='enter']) .first {
+  transform: translateX(-60%);
+}
+
+[data-shot]:not([data-shot='enter']) .second {
+  transform: translateX(60%);
+}
+
+/* ---- the close-up, in pixels of its photo */
+
+.close {
+  --v: max(calc(100cqw / 1920), calc(100cqh / 1088));
+
+  right: 0;
+  top: calc(50cqh - 544 * var(--v));
+  width: calc(1920 * var(--v));
+  height: calc(1088 * var(--v));
+  opacity: 0;
+  transform: scale(0.86);
+  transform-origin: 70% 41%;
+  transition: opacity 0.55s, transform var(--cut);
+}
+
+.close picture {
+  inset: 0;
+}
+
+/* Until the page is quiet they are not downloaded. The dawn does not wait if a call ends before: its text is dark. */
+:root:not([data-warm]) .close,
+:root:not([data-warm]):not([data-shot='over']) .dawn {
+  display: none;
+}
+
+/* Only in the portrait of the landing, where the letters go one above and one below. */
+.bank {
+  display: none;
+  left: calc(-824 * var(--u));
+  top: calc(1040 * var(--u));
+  width: calc(1536 * var(--u));
+  height: calc(440 * var(--u));
+}
+
+:is([data-shot='talk'], [data-shot='muted']) .close {
+  opacity: 1;
+  transform: none;
+}
+
+/* From the mouth, in front of the face. Whoever is muted does not talk: there is no breath. */
+.stage .breath {
+  left: calc(1340 * var(--v));
+  top: calc(640 * var(--v));
+  width: calc(1100 * var(--v));
+  height: auto;
+  aspect-ratio: 1;
+  opacity: 0;
+}
+
+[data-shot='talk'] .breath {
+  animation: breath 7s linear infinite;
+}
+
+[data-shot='talk'] .breath.late {
+  animation-delay: 2.6s;
+}
+
+@keyframes breath {
+  0% { opacity: 0; transform: translate(-52%, -46%) scale(0.3); }
+  12% { opacity: 0.5; }
+  45%, 100% { opacity: 0; transform: translate(-66%, -80%) scale(1.15); }
+}
+
+/* ---- it dawns, and there is nobody */
+
+.dawn {
+  inset: 0;
+  opacity: 0;
+  transform: scale(1.08);
+  transition: opacity 0.7s, transform 0.9s cubic-bezier(0.2, 0, 0.1, 1);
+}
+
+.dawn img {
+  object-fit: cover;
+}
+
+.dawn {
+  background: var(--dawn-snow);
+}
+
+[data-shot='over'] .dawn {
+  opacity: 1;
+  transform: none;
+}
+
+/* ---- snow, and what goes between the photo and the text */
+
+.snow {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.shade {
+  inset: 0;
+  background:
+    linear-gradient(90deg, var(--veil) 18%, transparent 58%);
+  opacity: 0;
+  transition: opacity 0.6s;
+}
+
+:is([data-shot='ring'], [data-shot='calling'], [data-shot='ringing']) .shade {
+  opacity: 1;
+}
+
+/* ---- by day. There is no close-up of the day: the camera goes on up to the face in the same photo */
+
+@media (prefers-color-scheme: light) {
+  .booth.dark img {
+    filter: brightness(0.66) sepia(1) hue-rotate(182deg) saturate(1.1);
+  }
+
+  .stage .close {
+    display: none;
+  }
+
+  /* White on white, the letters look cut and not sunk: the edge of the snow gets its shadow. */
+  .bank img {
+    filter: drop-shadow(0 calc(-4 * var(--u)) calc(9 * var(--u)) rgb(70 84 110 / 0.55));
+  }
+
+  .bank {
+    mask-image: linear-gradient(90deg, transparent, #000 14% 86%, transparent), linear-gradient(#000 55%, transparent 88%);
+    mask-composite: intersect;
+  }
+
+  :is([data-shot='talk'], [data-shot='muted']) .set {
+    --x: 79cqw;
+    --y: 47cqh;
+    --z: 1.72;
+  }
+
+  :is([data-shot='talk'], [data-shot='muted']) .shade {
+    background:
+      radial-gradient(24rem 7rem at 100% 0, var(--veil) 45%, transparent),
+      linear-gradient(90deg, var(--veil) 18%, transparent 58%);
+    opacity: 1;
+  }
+
+  .glow {
+    background:
+      radial-gradient(44% 20% at 53% 27.5%, rgb(255 190 92 / 0.85), rgb(255 176 88 / 0.35) 50%, transparent),
+      radial-gradient(40% 46% at 48% 52%, rgb(255 166 82 / 0.3), transparent);
+  }
+}
+
+/* ---- upright, as in a mobile or a column */
+
+@container stage (max-aspect-ratio: 1) {
+  .stage > * {
+    --u: max(calc(100cqw / 975), calc(100cqh / 2110));
+  }
+
+  .set {
+    --x: 53cqw;
+    --y: 31cqh;
+    --z: 0.58;
+  }
+
+  /* What is left between the header and the form, which is as tall in any window: the letters and the box go there. */
+  @supports (scale: tan(atan2(1px, 1px))) {
+    .set {
+      --z: clamp(0.3, tan(atan2(100cqh - 22.5rem, 2000 * var(--u))), 0.64);
+      --y: calc(3.5rem + 875 * var(--z) * var(--u));
+    }
+  }
+
+  [data-shot='wait'] .set {
+    --x: 56cqw;
+    --y: 26cqh;
+    --z: 1;
+  }
+
+  :is([data-shot='calling'], [data-shot='ringing']) .set {
+    --x: 52cqw;
+    --y: 37cqh;
+    --z: 1.45;
+  }
+
+  [data-shot='ring'] .set {
+    --x: 50cqw;
+    --y: 45.5cqh;
+    --z: 1.95;
+  }
+
+  :is([data-shot='talk'], [data-shot='muted']) .set {
+    --x: 52cqw;
+    --y: 25cqh;
+    --z: 2.15;
+  }
+
+  .close {
+    --v: max(calc(100cqw / 1920), calc(64cqh / 1088));
+
+    right: auto;
+    left: calc(50cqw - 1300 * var(--v));
+    top: 0;
+    mask-image: linear-gradient(#000 74%, transparent);
+  }
+
+  /* Up, so that the box is seen over the phone. What is left below is snow. */
+  .dawn img {
+    height: 86%;
+    object-position: 50% 100%;
+    mask-image: linear-gradient(#000 88%, transparent);
+  }
+
+  .word {
+    font-stretch: 118%;
+  }
+
+  .drift {
+    display: none;
+  }
+
+  .bank {
+    z-index: 2;
+    display: block;
+  }
+
+  .first {
+    --lamp: 50% 130%;
+
+    top: calc(-990 * var(--u));
+    right: auto;
+    left: calc(-56 * var(--u));
+    font-size: calc(535 * var(--u));
+    translate: -50%;
+  }
+
+  .second {
+    --lamp: 50% -30%;
+
+    z-index: 1;
+
+    top: calc(700 * var(--u));
+    left: calc(-56 * var(--u));
+    font-size: calc(545 * var(--u));
+    translate: -50%;
+  }
+
+  .shade {
+    background: linear-gradient(transparent 46%, var(--veil) 80%);
+  }
+
+  /* As in the landing, the close-up ends in the blue of the night. */
+  :is([data-shot='talk'], [data-shot='muted']) .shade {
+    background: linear-gradient(var(--veil) 1.5rem, transparent 6rem, transparent 34%, var(--veil) 62%);
+    opacity: 1;
+  }
+}
+
+/* In a tall mobile there is room to see also the footprints. */
+@container stage (max-aspect-ratio: 0.52) and (min-height: 45rem) {
+  .dawn img {
+    height: 80%;
+  }
+}
+
+/* Small, the box has to go down for the header, and there is less room under the face. */
+@container stage (max-aspect-ratio: 1) and (max-height: 40rem) {
+  [data-shot='ring'] .set {
+    --z: 1.6;
+    --over: 460;
+  }
+
+  :is([data-shot='talk'], [data-shot='muted']) .shade {
+    background: linear-gradient(var(--veil) 1.5rem, transparent 6rem, transparent 22%, var(--veil) 50%);
+  }
+}
+
+@container stage (max-aspect-ratio: 1) and (min-width: 40rem) {
+  [data-shot='ring'] .set {
+    --z: 1.4;
+    --over: 460;
+  }
+}
+
+/* ---- a mobile on its side */
+
+@container stage (min-aspect-ratio: 1) and (max-height: 30rem) {
+  [data-shot='wait'] .set {
+    --z: 0.8;
+  }
+
+  [data-shot='ring'] .set {
+    --z: 0.95;
+    --over: 460;
+  }
+
+  :is([data-shot='talk'], [data-shot='muted']) .shade {
+    background:
+      radial-gradient(18rem 5rem at 100% 0, var(--veil) 55%, transparent),
+      linear-gradient(90deg, var(--veil) 26%, transparent 56%);
+    opacity: 1;
+  }
+
+  [data-shot='enter'] .shade {
+    background: linear-gradient(transparent 45%, var(--veil) 72%);
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stage * {
+    animation: none !important;
+    transition-duration: 0.01s !important;
+  }
+}

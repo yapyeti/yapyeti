@@ -6,13 +6,18 @@
 //   GET  /sent                                                    stanzas sent since the last /reset
 //   POST /graphql { match, body }                                answer the matching catalog request (HTTP) with this body
 //   GET  /requests                                                catalog requests since the last /reset
+//   POST /unlink                                                  the next connection waits for a phone, with a QR
+//   POST /link                                                    a phone reads that QR: the connection opens
 //   POST /reset
+// With SIMULATED_WHATSAPP_PHONE=unlinked, a new account shows a QR code and waits, as the real one:
+//   POST /scan                                                    the phone reads the code, or types the one of eight letters
 // Media uploads go to this server too, which gives them back to whoever downloads them:
 //   GET  /media<directPath>                                       a file as it was uploaded, since the last /reset
 import http from 'node:http';
 import { registerHooks } from 'node:module';
 import { buffer } from 'node:stream/consumers';
 
+const OPEN = { connection: 'open', receivedPendingNotifications: true };
 const ME = { id: '34600000000:1@s.whatsapp.net', lid: '100000000000001:1@lid', name: 'Simulated' };
 const lib = new URL('../../node_modules/baileys/lib/', import.meta.url);
 
@@ -49,7 +54,8 @@ registerHooks({
 const { WebSocketClient } = await import(new URL('Socket/Client/websocket.js', lib).href);
 const { decodeBinaryNode } = await import(new URL('WABinary/index.js', lib).href);
 
-const state = { sockets: [], replies: [], sent: [], graphql: [], requests: [], files: {} };
+// Only the last socket: with a list of all of them, the closed ones would look like a leak of the API.
+const state = { socket: undefined, replies: [], sent: [], graphql: [], requests: [], files: {}, isLinked: true };
 
 // Buffers travel as text in the control server; stanza content is either children or bytes.
 const readable = (node) => ({
@@ -177,20 +183,50 @@ WebSocketClient.prototype.send = function send(data, done) {
   return true;
 };
 
+const LINKED = { me: ME, registered: true, accountSyncCounter: 1 };
+
 globalThis.simulatedWhatsApp = {
   open(makeWASocket, config) {
-    Object.assign(config.auth.creds, { me: ME, registered: true, accountSyncCounter: 1 });
+    const { creds } = config.auth;
+    const { isLinked } = state;
+    const isNewAccount = process.env.SIMULATED_WHATSAPP_PHONE === 'unlinked' && !creds.registered;
+    // After /unlink, also an account that had a phone waits for one.
+    if (!isLinked) Object.assign(creds, LINKED, { me: undefined, registered: false });
+    else if (!isNewAccount) Object.assign(creds, LINKED);
     const socket = makeWASocket({ ...config, defaultQueryTimeoutMs: 2_000 });
-    state.sockets.push(socket);
-    setTimeout(() => socket.ev.emit('connection.update', { connection: 'open', receivedPendingNotifications: true }), 50);
+    const previous = process.env.SIMULATED_WHATSAPP_PHONE === 'unlinked' ? state.socket : undefined;
+    state.socket = socket;
+    // When an account is taken out, what the test does next is on the one that is left.
+    if (previous) {
+      socket.ev.on('connection.update', ({ connection }) => {
+        if (connection === 'close' && state.socket === socket) state.socket = previous;
+      });
+    }
+    let first = OPEN;
+    if (!isLinked) first = { connection: 'connecting', qr: 'simulated-qr' };
+    else if (isNewAccount) first = { qr: '2@simulated,code' };
+    setTimeout(() => socket.ev.emit('connection.update', first), 50);
+    state.scan = () => {
+      socket.ev.emit('creds.update', Object.assign(creds, LINKED, { pairingCode: undefined }));
+      socket.ev.emit('connection.update', OPEN);
+    };
     return socket;
   },
 };
 
+function link() {
+  state.isLinked = true;
+  Object.assign(state.socket.authState.creds, { me: ME, registered: true });
+  state.socket.ev.emit('connection.update', OPEN);
+}
+
 const routes = {
   'POST /reply': (body) => void state.replies.unshift(body),
-  'POST /emit': ({ event, data }) => void state.sockets.at(-1).ev.emit(event, data),
+  'POST /emit': ({ event, data }) => void state.socket.ev.emit(event, data),
+  'POST /unlink': () => void (state.isLinked = false),
+  'POST /link': link,
   'POST /graphql': (body) => void state.graphql.unshift(body),
+  'POST /scan': () => void state.scan(),
   'POST /reset': () => void Object.assign(state, { replies: [], sent: [], graphql: [], requests: [], files: {} }),
   'GET /sent': () => state.sent,
   'GET /requests': () => state.requests,

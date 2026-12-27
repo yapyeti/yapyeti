@@ -59,7 +59,7 @@ describe('the first page', () => {
       status: 200,
       message: 'Welcome to YapYeti, it is working!',
       notice: NOTICE,
-      version: '3.0.2',
+      version: '3.1.0',
       compatibleWith: 'Evolution API 2.4.0',
       clientName: 'evolution_exchange',
       documentation: '/docs',
@@ -102,7 +102,7 @@ describe('the first page', () => {
     const print = vi.spyOn(console, 'log').mockImplementation(() => undefined);
     announce();
 
-    expect(print).toHaveBeenCalledWith(`YapYeti v3.0.2. ${NOTICE}.`);
+    expect(print).toHaveBeenCalledWith(`YapYeti v3.1.0. ${NOTICE}.`);
   });
 });
 

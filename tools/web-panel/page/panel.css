@@ -1,0 +1,290 @@
+/*
+ * The panel is the booth of yapyeti.dev seen from the front: a red frame, a sign over it and glass. The light always says the
+ * same: the sign is lit if WhatsApp is connected, and a window of the list if somebody waits. Amber is to act, and red only ends.
+ * This file has the colours, the letter and the controls. booth.css has the frame; inbox.css, the chats; pages.css, the rest.
+ */
+:root {
+  --sky: #070e1d;
+  --snow: #182850;
+
+  --text: #eef2f6;
+  --soft: #b9c4d3;
+  --mark: #ffc46b; /* the focus */
+  --error: #ffb4a4;
+  --notice: #26385c;
+  --field: #8492ab;
+
+  --frame: #7e2a1f;
+  --glass: #14223f;
+  --glass-press: #2b3c5e;
+  --inside: #0b1730; /* where the conversation is read */
+  --sent: #ffe2b4;
+  --on-sent: #0b1730;
+  --received: #2b3c5e;
+
+  --sign: #fff1d8;
+  --on-sign: #0b1730;
+  --sign-half: #cfab7f;
+  --sign-off: #1c2a48;
+  --glow: 0 0 5rem rgb(255 196 107 / 0.26);
+  --window: #0b1730;
+
+  --go: #ffc46b;
+  --go-press: #ffd696;
+  --on-go: #0b1730;
+  --stop: #c23f2e;
+  --stop-press: #a8382a;
+  --on-stop: #fff;
+
+  --bar: 0.375rem; /* of the frame, between glasses */
+  --touch: 2.75rem;
+
+  color-scheme: dark;
+}
+
+:root[data-theme='light'] {
+  --sky: #d6deea;
+  --snow: #f0f2f6;
+
+  --text: #0b1730;
+  --soft: #44506a;
+  --mark: #0b1730;
+  --error: #a02f20;
+  --notice: #cfd8e5;
+  --field: #6b7890;
+
+  --frame: #942f23;
+  --glass: #eef2f6;
+  --glass-press: #d0d9e5;
+  --inside: #e0e6ee;
+  --sent: #0b1730;
+  --on-sent: #eef2f6;
+  --received: #fff;
+
+  --sign: #fff;
+  --sign-half: #dde3ec;
+  --sign-off: #c9d1dd;
+  --glow: none;
+  --window: #dbe2ec;
+
+  --go-press: #f7b14a;
+
+  color-scheme: light;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  background: linear-gradient(var(--sky), var(--snow)) fixed var(--snow);
+  color: var(--text);
+  font:
+    400 1rem / 1.45 Saira,
+    system-ui,
+    sans-serif;
+}
+
+ul,
+ol {
+  padding: 0;
+  list-style: none;
+}
+
+p,
+li,
+h2,
+h3,
+dd,
+blockquote {
+  overflow-wrap: anywhere;
+}
+
+h2 {
+  font-size: 1.75rem;
+  font-stretch: 58%;
+  font-weight: 300;
+  line-height: 1.08;
+}
+
+h3 {
+  font-size: 1rem;
+  font-weight: 500;
+}
+
+a {
+  color: inherit;
+  text-underline-offset: 0.2em;
+}
+
+.unseen {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.nothing {
+  color: var(--soft);
+  font-size: 0.9375rem;
+}
+
+/* ---- what is pressed, and where one writes */
+
+button {
+  min-width: var(--touch);
+  min-height: var(--touch);
+  padding: 0.375rem 0.875rem;
+  border: 0;
+  border-radius: 0;
+  background: var(--glass);
+  color: inherit;
+  font:
+    500 1rem / 1.15 Saira,
+    system-ui,
+    sans-serif;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+button:disabled {
+  cursor: default;
+}
+
+.plain {
+  border: 1.5px solid var(--field);
+  background: none;
+}
+
+.quiet {
+  background: none;
+  font-weight: 400;
+}
+
+.go {
+  background: var(--go);
+  color: var(--on-go);
+}
+
+.go:disabled {
+  background: var(--sign-off);
+  color: var(--soft);
+}
+
+[aria-disabled='true'],
+.plain:disabled {
+  border-style: dashed;
+  color: var(--soft);
+}
+
+.stop {
+  background: var(--stop);
+  color: var(--on-stop);
+}
+
+.go:not(:disabled):active {
+  background: var(--go-press);
+}
+
+.stop:active {
+  background: var(--stop-press);
+}
+
+.plain:not(:disabled):active {
+  background: var(--glass-press);
+}
+
+@media (hover: hover) {
+  .go:not(:disabled):hover {
+    background: var(--go-press);
+  }
+
+  .stop:hover {
+    background: var(--stop-press);
+  }
+
+  :is(.plain, .row, .item):not(:disabled):hover {
+    background: color-mix(in srgb, var(--glass), var(--glass-press) 55%);
+  }
+}
+
+input,
+textarea {
+  display: block;
+  width: 100%;
+  min-height: var(--touch);
+  padding: 0.5rem 0.75rem;
+  border: 1.5px solid var(--field);
+  border-radius: 0;
+  background: var(--glass);
+  color: var(--text);
+  font: inherit;
+  resize: none;
+}
+
+::placeholder {
+  color: var(--soft);
+  opacity: 1;
+}
+
+:focus-visible {
+  outline: 3px solid var(--mark);
+  outline-offset: 2px;
+}
+
+/* In the frame, the focus goes inside the glass. */
+.booth :is(button, input, textarea, .log):focus-visible {
+  outline-offset: -4px;
+}
+
+.booth .go:focus-visible {
+  outline-color: var(--on-go);
+}
+
+.stop:focus-visible {
+  outline-color: var(--on-stop);
+}
+
+/* They get the focus so that it is not lost: they are not pressed. */
+:is(h2, p):focus {
+  outline: none;
+}
+
+.bad {
+  color: var(--error);
+  font-weight: 500;
+}
+
+/* ---- less movement, and the colours of the system */
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+    animation: none !important;
+  }
+}
+
+@media (forced-colors: active) {
+  button,
+  .window,
+  .crown,
+  .bubble {
+    border: 1px solid;
+  }
+
+  .line::before {
+    background: ButtonText !important;
+    forced-color-adjust: none;
+  }
+}

@@ -86,7 +86,7 @@ async function joinRoom({ instance, callId, direction }) {
     await source.close().catch(() => undefined);
   };
   try {
-    // `sip_` makes the agent treat this as a phone call: it greets first and keeps its phone timers.
+    // An agent that looks at this prefix can treat it as a phone call. LiveKit's own mark, `kind`, is not SIP here.
     const token = new AccessToken(API_KEY, API_SECRET, { identity: `sip_whatsapp_${callId}`, ttl: '10m' });
     token.addGrant({ roomJoin: true, room: roomName, canPublish: true, canSubscribe: true });
     await room.connect(LIVEKIT_URL, await token.toJwt(), { autoSubscribe: true, dynacast: false });

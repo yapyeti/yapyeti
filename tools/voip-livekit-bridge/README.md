@@ -65,8 +65,9 @@ that goes with the dispatch, for example `{"agent_id":"..."}`.
 - It sends a ping every 15 seconds. If YapYeti disappears without closing, the call ends in LiveKit too, in 30 seconds at
   most. `PING_INTERVAL_MS` changes the 15 seconds, from 100 to 600000 milliseconds: with another value the bridge does not
   start.
-- One room per call, `wa-<instance id>-<session id>`. The bridge joins as `sip_whatsapp_<session id>` so phone-call agents
-  greet first. When the call ends the room is deleted; when the agent leaves, the call is hung up.
+- One room per call, `wa-<instance id>-<session id>`. The bridge joins as `sip_whatsapp_<session id>`: an agent that
+  looks at this prefix can treat it as a phone call. LiveKit's own mark, `kind`, is not SIP here. When the call ends the room
+  is deleted; when the agent leaves, the call is hung up.
 
 YapYeti hides the stalls of the connection, and says how each call went:
 [The voice of the agent](../../docs/voice/README.md#the-voice-of-the-agent).

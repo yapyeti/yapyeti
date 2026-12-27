@@ -33,6 +33,7 @@ const guides = [
   'README.md',
   'docs/from-evolution-api.md',
   'docs/operations.md',
+  'docs/web-panel.md',
   ...readdirSync('docs/voice').map((file) => `docs/voice/${file}`),
 ].filter((file) => file.endsWith('.md'));
 
@@ -231,8 +232,12 @@ describe.each(Object.keys(shells).filter(installed))(
       expect(folder).toBe(here);
     });
 
-    it.each(['asterisk', 'vapi'])('make the .env of the connector of %s once', async (name) => {
-      const connector = join(here, `tools/voip-${name}-connector`);
+    it.each([
+      ['asterisk', 'voip-asterisk-connector'],
+      ['vapi', 'voip-vapi-connector'],
+      ['browser-phone', 'voip-browser-phone'],
+    ])('make the .env of the connector of %s once', async (name, tool) => {
+      const connector = join(here, `tools/${tool}`);
       const block = blockWith(`docs/voice/${name}.md`, 'cd tools/');
       write(connector, { '.env.example': 'CONNECTOR_TOKEN=\n' });
 
@@ -243,7 +248,7 @@ describe.each(Object.keys(shells).filter(installed))(
       expect(contentOf(connector)['.env']).toBe('CONNECTOR_TOKEN=mine\n');
     });
 
-    it.each(['asterisk', 'vapi'])(
+    it.each(['asterisk', 'vapi', 'browser-phone'])(
       'join the connector of %s to the network, and keep the settings that it had',
       async (name) => {
         const block = blockWith(`docs/voice/${name}.md`, 'docker-compose.override.yaml');
@@ -262,6 +267,28 @@ describe.each(Object.keys(shells).filter(installed))(
         expect(contentOf(here)).toEqual(foreign);
       },
     );
+
+    it('make the .env of the panel once, join it to the network, and keep the settings that it had', async () => {
+      const panel = join(here, 'tools/web-panel');
+      const [first, network] = ['install -m 600', 'docker-compose.override.yaml'].map((part) =>
+        blockWith('docs/web-panel.md', part),
+      );
+      write(panel, { '.env.example': 'INSTANCE_KEY=\n', 'docker-compose.override.example.yaml': 'the example\n' });
+      expect((await paste(shell, `${first}\n${network}`)).folder).toBe(panel);
+      expect(contentOf(panel)).toMatchObject({
+        '.env': 'INSTANCE_KEY=\n',
+        'docker-compose.override.yaml': 'the example\n',
+      });
+      expect(statSync(join(panel, '.env')).mode & 0o777).toBe(0o600);
+      expect(calls()).toContain('docker compose up -d');
+
+      write(panel, { '.env': 'INSTANCE_KEY=mine\n', 'docker-compose.override.yaml': 'my settings\n' });
+      await paste(shell, `${first}\n${network}`);
+      expect(contentOf(panel)).toMatchObject({
+        '.env': 'INSTANCE_KEY=mine\n',
+        'docker-compose.override.yaml': 'my settings\n',
+      });
+    });
 
     // Also the blocks that somebody writes later.
     it.each([

@@ -1,0 +1,24 @@
+{
+  "name": "@yapyeti/mcp-server",
+  "version": "0.1.0",
+  "private": true,
+  "description": "MCP server with which an AI uses the WhatsApp of one instance of YapYeti, inside the limits of its owner",
+  "license": "SEE LICENSE IN ../../LICENSE",
+  "type": "module",
+  "main": "./dist/index.js",
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {
+    "build": "tsc -p ../../sdk/typescript && tsc -p ."
+  },
+  "dependencies": {
+    "@modelcontextprotocol/server": "2.6.0",
+    "@yapyeti/sdk": "file:../../sdk/typescript",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "24.13.0",
+    "typescript": "6.0.3"
+  }
+}

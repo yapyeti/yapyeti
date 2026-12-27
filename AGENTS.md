@@ -15,6 +15,7 @@ npm run lint:check          # npm run lint fixes them
 npm test                    # unit and contract tests: no server, no database
 npm run build
 npm run test:integration    # needs the build, PostgreSQL and Redis: see CONTRIBUTING.md
+npm run sdk:generate        # after a change in the API: writes the client of sdk/typescript again
 npm run db:generate         # needs DATABASE_PROVIDER and DATABASE_CONNECTION_URI; run it after npm ci
 ```
 
@@ -26,7 +27,8 @@ npm run db:generate         # needs DATABASE_PROVIDER and DATABASE_CONNECTION_UR
 - `src/api/openapi`: the documentation of `/docs`. The routes come from the router, the texts from `areas/`.
 - `src/validate`: the JSON Schemas of what comes in. `src/config`: the settings.
 - `prisma`: one schema and one folder of migrations per database. `psql_bouncer` uses the migrations of PostgreSQL.
-- `tools`: voice connectors that run apart. `patches`: changes to dependencies, explained in `patches/README.md`.
+- `sdk/typescript`: the client for programmers. Its `generated.ts` comes from `src/api/openapi`: do not edit it.
+- `tools`: programs that run apart: the voice connectors, one of them the phone in the browser (`voip-browser-phone`); `web-panel`, to read the chats and answer; and `mcp-server`, with which an AI uses one account. `patches`: changes to dependencies, explained in `patches/README.md`.
 
 ## Rules
 

@@ -1,0 +1,269 @@
+{
+  "machine": {
+    "fixedWorkMs": 186,
+    "waitedPercent": 3
+  },
+  "limits": {
+    "send, 1 instance: median": {
+      "limit": 42,
+      "unit": "ms",
+      "why": "Half over the worst of three runs.",
+      "baseline": [
+        27.7,
+        21.8,
+        25.5
+      ]
+    },
+    "send, 1 instance: p95": {
+      "limit": 74,
+      "unit": "ms",
+      "why": "Half over the worst of three runs.",
+      "baseline": [
+        39.6,
+        34,
+        49.2
+      ]
+    },
+    "send, 10 instances: median": {
+      "limit": 38,
+      "unit": "ms",
+      "why": "Half over the worst of three runs.",
+      "baseline": [
+        24.8,
+        23.2,
+        23.4
+      ]
+    },
+    "send, 10 instances: p95": {
+      "limit": 56,
+      "unit": "ms",
+      "why": "Half over the worst of three runs.",
+      "baseline": [
+        37.2,
+        34.4,
+        34.6
+      ]
+    },
+    "send, 50 instances: median": {
+      "limit": 40,
+      "unit": "ms",
+      "why": "Half over the worst of three runs.",
+      "baseline": [
+        26.1,
+        22.3,
+        25.3
+      ]
+    },
+    "send, 50 instances: p95": {
+      "limit": 69,
+      "unit": "ms",
+      "why": "Half over the worst of three runs.",
+      "baseline": [
+        45.4,
+        30.2,
+        36.5
+      ]
+    },
+    "send-50: longest pause of the server": {
+      "limit": 227,
+      "unit": "ms",
+      "worstLimit": 1000,
+      "why": "Twice the worst of three runs. The baseline is the second best round of each: a pause depends on when the garbage collector passes.",
+      "baseline": [
+        113.2,
+        25.7,
+        21
+      ]
+    },
+    "send, 50 instances: processor per send": {
+      "limit": 39,
+      "unit": "ms",
+      "why": "A quarter over the worst of three runs: it moves little with the machine.",
+      "timing": true,
+      "baseline": [
+        30.8,
+        25.3,
+        28.3
+      ]
+    },
+    "read, all the chats: p95": {
+      "limit": 1711,
+      "unit": "ms",
+      "why": "Half over the worst of three runs.",
+      "baseline": [
+        864,
+        807.1,
+        1140.1
+      ]
+    },
+    "read, 50 chats: p95": {
+      "limit": 1524,
+      "unit": "ms",
+      "why": "Half over the worst of three runs.",
+      "baseline": [
+        706.1,
+        697.7,
+        1016
+      ]
+    },
+    "read, latest messages: p95": {
+      "limit": 312,
+      "unit": "ms",
+      "why": "Half over the worst of three runs.",
+      "baseline": [
+        195.2,
+        207.9,
+        177.4
+      ]
+    },
+    "read, messages of a chat: p95": {
+      "limit": 44,
+      "unit": "ms",
+      "why": "Half over the worst of three runs.",
+      "baseline": [
+        28.9,
+        25.6,
+        25
+      ]
+    },
+    "reads: longest pause of the server": {
+      "limit": 343,
+      "unit": "ms",
+      "worstLimit": 1000,
+      "why": "Twice the worst of three runs. The baseline is the second best round of each: a pause depends on when the garbage collector passes.",
+      "baseline": [
+        137.8,
+        171.2,
+        115.9
+      ]
+    },
+    "isolation: answers checked": {
+      "limit": 714,
+      "unit": "",
+      "min": true,
+      "why": "With fewer answers than this, the check of the data of others says little.",
+      "baseline": [
+        1140,
+        1230,
+        1020
+      ]
+    },
+    "calls: place p95": {
+      "limit": 60,
+      "unit": "ms",
+      "why": "Half over the worst of three runs.",
+      "baseline": [
+        32.2,
+        29.2,
+        39.7
+      ]
+    },
+    "wrong keys: refusal p95": {
+      "limit": 90,
+      "unit": "ms",
+      "why": "Half over the worst of three runs.",
+      "baseline": [
+        58.5,
+        49.4,
+        59.4
+      ]
+    },
+    "large bodies: another customer sends, p95": {
+      "limit": 378,
+      "unit": "ms",
+      "why": "Half over the worst of three runs.",
+      "baseline": [
+        250.1,
+        209,
+        251.4
+      ]
+    },
+    "limits: longest pause of the server": {
+      "limit": 162,
+      "unit": "ms",
+      "worstLimit": 1000,
+      "why": "Twice the worst of three runs. The baseline is the second best round of each: a pause depends on when the garbage collector passes.",
+      "baseline": [
+        81,
+        49,
+        55.1
+      ]
+    },
+    "large bodies: memory gained": {
+      "limit": 226,
+      "unit": "MB",
+      "why": "Half over the worst of three runs.",
+      "baseline": [
+        140.4,
+        150.5,
+        139.8
+      ]
+    },
+    "webhooks, healthy next to dead ones: send p95": {
+      "limit": 90,
+      "unit": "ms",
+      "why": "Half over the worst of three runs.",
+      "baseline": [
+        59.7,
+        37,
+        36.2
+      ]
+    },
+    "webhooks, healthy next to dead ones: delivery p95": {
+      "limit": 114,
+      "unit": "ms",
+      "why": "Half over the worst of three runs.",
+      "baseline": [
+        76,
+        49,
+        47
+      ]
+    },
+    "webhooks, own webhook slow or dead: send p95": {
+      "limit": 94,
+      "unit": "ms",
+      "why": "Half over the worst of three runs.",
+      "baseline": [
+        62.2,
+        40.8,
+        35.6
+      ]
+    },
+    "webhooks: longest pause of the server": {
+      "limit": 88,
+      "unit": "ms",
+      "worstLimit": 1000,
+      "why": "Twice the worst of three runs. The baseline is the second best round of each: a pause depends on when the garbage collector passes.",
+      "baseline": [
+        43.7,
+        22.6,
+        21.2
+      ]
+    },
+    "soak: send p95": {
+      "limit": 65,
+      "unit": "ms",
+      "why": "Half over what was measured. There is one run of 20 minutes, the only one that was alone on the machine.",
+      "baseline": [
+        43.1
+      ]
+    },
+    "soak: read p95": {
+      "limit": 33,
+      "unit": "ms",
+      "why": "Half over what was measured. There is one run of 20 minutes, the only one that was alone on the machine.",
+      "baseline": [
+        22
+      ]
+    },
+    "soak: longest pause of the server": {
+      "limit": 390,
+      "unit": "ms",
+      "worstLimit": 1000,
+      "why": "Twice what was measured: a pause depends on when the garbage collector passes. There is one run of 20 minutes, the only one that was alone on the machine.",
+      "baseline": [
+        195
+      ]
+    }
+  }
+}

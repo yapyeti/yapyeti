@@ -1,0 +1,5 @@
+node_modules
+.env
+docker-compose.override.yaml
+e2e/.out
+load/.out

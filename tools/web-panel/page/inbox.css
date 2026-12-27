@@ -1,0 +1,561 @@
+/* The chats and the open conversation. */
+
+/* ---- the list */
+
+.list {
+  display: flex;
+  flex: 0 0 23rem;
+  flex-direction: column;
+  gap: var(--bar);
+  min-width: 0;
+}
+
+.filters {
+  display: grid;
+  gap: var(--bar);
+}
+
+.filters input {
+  border: 0;
+}
+
+.choices {
+  display: flex;
+  gap: var(--bar);
+}
+
+.choices button {
+  flex: 1 1 auto;
+  padding-inline: 0.5rem;
+  font-weight: 400;
+}
+
+.filters [aria-pressed='true'] {
+  background: var(--glass-press);
+  font-weight: 500;
+  text-decoration: underline 2px;
+  text-underline-offset: 0.45em;
+}
+
+.rows {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-anchor: none;
+  background: var(--glass);
+}
+
+.rows li {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 4.125rem;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: 2.5rem minmax(0, 1fr) auto;
+  gap: 0 0.75rem;
+  align-items: center;
+  width: 100%;
+  min-height: 4.125rem;
+  padding: 0.5rem 0.875rem 0.5rem 0.75rem;
+  font-weight: 400;
+  line-height: 1.35;
+  text-align: start;
+}
+
+.row[aria-current] {
+  background: var(--glass-press);
+}
+
+.window {
+  display: grid;
+  grid-row: span 2;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.75rem;
+  background: var(--window);
+  color: var(--soft);
+  font-size: 1.375rem;
+  font-stretch: 58%;
+  font-variant-numeric: tabular-nums;
+  font-weight: 300;
+}
+
+.lit {
+  background: var(--sign);
+  box-shadow: 0 0 1.25rem rgb(255 196 107 / 0.35);
+  color: var(--on-sign);
+  font-weight: 500;
+}
+
+[data-theme='light'] .lit {
+  background: var(--go);
+  box-shadow: none;
+}
+
+.name,
+.preview {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lit ~ .name {
+  font-weight: 500;
+}
+
+.when,
+.tag,
+.preview {
+  color: var(--soft);
+  font-size: 0.9375rem;
+}
+
+.when,
+.tag {
+  font-size: 0.875rem;
+  text-align: end;
+}
+
+.preview:nth-last-child(1) {
+  grid-column: 2 / -1;
+}
+
+.lit ~ .preview {
+  color: var(--text);
+}
+
+.preview b {
+  color: var(--text);
+  font-weight: 500;
+}
+
+.preview .bad {
+  color: var(--error);
+}
+
+.none {
+  display: grid;
+  gap: 0.75rem;
+  justify-items: start;
+  padding: 1.25rem 1rem;
+}
+
+/* ---- the conversation */
+
+.chat {
+  /* The lines are not longer than what is good to read. */
+  --read: max(1.25rem, calc((100cqw - 52rem) / 2));
+  container-type: inline-size;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--bar);
+  min-width: 0;
+}
+
+.head {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  gap: 0.375rem 0.75rem;
+  align-items: center;
+  min-height: 4rem;
+  padding: 0.375rem var(--read);
+  background: var(--glass);
+}
+
+.who {
+  flex: 1;
+  min-width: 0;
+}
+
+.who p {
+  color: var(--soft);
+  font-size: 0.9375rem;
+  line-height: 1.3;
+}
+
+.back {
+  display: none;
+  flex: none;
+  padding: 0;
+  place-items: center;
+  background: none;
+}
+
+.log {
+  flex: 1;
+  min-height: 0;
+  position: relative;
+  padding: 1rem var(--read);
+  overflow-y: auto;
+  overflow-anchor: none;
+  background: var(--inside);
+}
+
+.start,
+.day {
+  color: var(--soft);
+  font-size: 0.875rem;
+  font-weight: 400;
+  text-align: center;
+}
+
+.day {
+  margin-block: 1.25rem 0.75rem;
+  color: var(--text);
+}
+
+.day::first-letter {
+  text-transform: uppercase;
+}
+
+.start {
+  margin-bottom: 1rem;
+}
+
+.message {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 0.625rem;
+  align-items: flex-end;
+  margin-top: 0.875rem;
+}
+
+.follows {
+  margin-top: 0.25rem;
+}
+
+.mine {
+  flex-direction: row-reverse;
+}
+
+.author {
+  flex: 0 0 100%;
+  margin-bottom: 0.125rem;
+  color: var(--soft);
+  font-size: 0.875rem;
+}
+
+.mine .author {
+  text-align: end;
+}
+
+.bubble {
+  max-width: min(34rem, calc(100% - 5.5rem));
+  padding: 0.5rem 0.875rem;
+  border-radius: 1.1em 1.1em 1.1em 0.25em;
+  background: var(--received);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.mine .bubble {
+  border-radius: 1.1em 1.1em 0.25em;
+  background: var(--sent);
+  color: var(--on-sent);
+}
+
+.aside {
+  display: grid;
+  padding-bottom: 0.125rem;
+  color: var(--soft);
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.3;
+}
+
+.mine .aside {
+  text-align: end;
+}
+
+/* “Unconfirmed” is longer than the other words. */
+.unsure .bubble {
+  max-width: min(34rem, calc(100% - 6.5rem));
+}
+
+.read {
+  display: block;
+  margin: 1.25rem auto 0;
+}
+
+/* Not a fault, nor something that was sent: nobody knows if it is on the other side. */
+.unsure .bubble {
+  outline: 2px dashed var(--sent);
+  outline-offset: -2px;
+  background: none;
+  color: var(--text);
+}
+
+.doubt {
+  display: flex;
+  flex: 0 0 100%;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  justify-content: flex-end;
+  margin-top: 0.625rem;
+}
+
+.doubt p {
+  flex: 0 0 100%;
+  font-weight: 500;
+  text-align: end;
+}
+
+.compose {
+  display: grid;
+  flex: none;
+  gap: var(--bar);
+}
+
+.compose form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--bar);
+}
+
+.compose textarea {
+  min-height: 3.5rem;
+  max-height: 10.5rem;
+  padding: 1rem 1.25rem 1rem var(--read);
+  border: 0;
+}
+
+.compose .go {
+  min-width: 7rem;
+  font-size: 1.125rem;
+}
+
+.blocked {
+  padding: 1rem var(--read);
+  background: var(--sign-off);
+  color: var(--text);
+}
+
+/* ---- when there is nothing: the yeti */
+
+.empty {
+  display: grid;
+  flex: 1;
+  align-content: center;
+  justify-items: center;
+  min-width: 0;
+  padding: 1.5rem;
+  overflow-y: auto;
+  background: linear-gradient(var(--sky), var(--snow));
+  text-align: center;
+}
+
+.empty img {
+  max-width: 24rem;
+}
+
+.empty h2 {
+  margin-block: 0.5rem 0.375rem;
+  font-size: 2.25rem;
+  font-stretch: 50%;
+  font-weight: 250;
+}
+
+.empty p {
+  color: var(--soft);
+}
+
+/* ---- what is inside a bubble */
+
+.bubble p:not(.quoted) + p,
+.bubble > div:not(:empty) + div:not(:empty) > :first-child {
+  margin-top: 0.375rem;
+}
+
+.bubble > :first-child > .unseen:only-child {
+  margin: 0;
+}
+
+.quoted {
+  max-width: 100%;
+  margin-bottom: 0.25rem;
+  padding-inline-start: 0.625rem;
+  border-inline-start: 2px solid currentColor;
+  overflow: hidden;
+  font-size: 0.9375rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.gone {
+  font-style: italic;
+}
+
+.why:empty,
+.author:empty,
+.bubble > div:empty,
+.file > div:empty {
+  display: none;
+}
+
+.reactions {
+  font-size: 1rem;
+}
+
+.file {
+  display: grid;
+  gap: 0.375rem;
+  justify-items: start;
+  white-space: normal;
+}
+
+.file .plain {
+  border-color: currentColor;
+}
+
+.file .plain:hover,
+.file .plain:active {
+  background: none !important;
+  text-decoration: underline;
+}
+
+.file-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+}
+
+.media {
+  max-width: 100%;
+}
+
+.media img {
+  display: block;
+  max-width: 100%;
+  max-height: min(26rem, 60dvh);
+  border-radius: 0.5rem;
+}
+
+.media audio {
+  display: block;
+  width: min(19rem, 62vw);
+  max-width: 100%;
+  height: 3.25rem;
+}
+
+.careful {
+  font-size: 0.9375rem;
+}
+
+/* ---- what did not go out */
+
+.refused .bubble {
+  outline: 2px solid var(--error);
+  outline-offset: -2px;
+  background: none;
+  color: var(--text);
+}
+
+/* ---- new things that are out of sight */
+
+.fresh {
+  position: relative;
+  height: 0;
+  margin-top: calc(var(--bar) * -1);
+  z-index: 1;
+}
+
+.fresh button {
+  position: absolute;
+  bottom: calc(var(--bar) + 0.625rem);
+  left: 50%;
+  translate: -50%;
+  white-space: nowrap;
+}
+
+.top,
+.loading {
+  color: var(--soft);
+  text-align: center;
+}
+
+.top .none {
+  justify-items: center;
+}
+
+.loading {
+  padding: 1.25rem 1rem;
+}
+
+/* ---- the phone: a screen at a time */
+
+@media (max-width: 47.99rem) {
+  .list {
+    flex: 1;
+    min-height: 0;
+  }
+
+  .chat {
+    --read: 0.875rem;
+    min-height: 0;
+  }
+
+  .booth:not([data-pane='list']) .list,
+  .booth:not([data-pane='chat']) .chat,
+  .booth .empty:not(.alone) {
+    display: none;
+  }
+
+  .back {
+    display: grid;
+  }
+
+  .head {
+    gap: 0.375rem 0.5rem;
+    padding-inline-start: 0.25rem;
+    border-radius: 50% 50% 0 0 / 0.5rem 0.5rem 0 0;
+    background: var(--sign);
+    color: var(--on-sign);
+  }
+
+  .head .who p {
+    color: inherit;
+  }
+
+  .head :focus-visible {
+    outline-color: currentColor;
+  }
+
+  [data-light='half'] .head {
+    background: var(--sign-half);
+  }
+
+  [data-light='off'] .head {
+    border-radius: 0;
+    background: var(--glass);
+    color: var(--text);
+  }
+
+  .who h2 {
+    font-size: 1.5rem;
+  }
+
+  .log {
+    padding-block: 0.75rem;
+  }
+
+  .compose .go {
+    min-width: 5.5rem;
+  }
+
+  .empty img {
+    max-width: 18rem;
+  }
+}
+
+@media (max-height: 30rem) {
+  .head {
+    min-height: 0;
+  }
+
+  .compose textarea {
+    max-height: 5.5rem;
+  }
+}

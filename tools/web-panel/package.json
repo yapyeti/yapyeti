@@ -1,0 +1,21 @@
+{
+  "name": "yapyeti-web-panel",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "panel.mjs",
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {
+    "start": "node --max-old-space-size=256 panel.mjs",
+    "user": "node user.mjs"
+  },
+  "dependencies": {
+    "@yapyeti/sdk": "file:../../sdk/typescript"
+  },
+  "devDependencies": {
+    "playwright-core": "^1.61.0",
+    "typescript": "^6.0.3"
+  }
+}

@@ -130,7 +130,7 @@ export class MessageRouter extends RouterBroker {
 
         return res.status(HttpStatus.CREATED).json(response);
       })
-      // TODO: Revisar funcionamento do envio de Status
+      // TODO: check how sending a status works
       .post(this.routerPath('sendStatus'), ...guards, readFile, async (req, res) => {
         const bodyData = req.body;
         if (req.file) readStatusForm(bodyData);

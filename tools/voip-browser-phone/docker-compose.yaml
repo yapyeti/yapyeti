@@ -1,0 +1,31 @@
+# The phone in the browser: `docker compose up -d --build`. Settings: .env (see .env.example).
+name: yapyeti-voip-phone
+
+services:
+  phone:
+    build: .
+    restart: unless-stopped
+    init: true
+    stop_grace_period: 10s # to hang up before it stops
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
+    mem_limit: 384m
+    environment:
+      YAPYETI_URL: ${YAPYETI_URL:?fill it in .env}
+      INSTANCE: ${INSTANCE:?fill it in .env}
+      INSTANCE_KEY: ${INSTANCE_KEY:?fill it in .env}
+      CONNECTOR_TOKEN: ${CONNECTOR_TOKEN:?fill it in .env}
+      PHONE_USERS: ${PHONE_USERS:-}
+      PHONE_URL: ${PHONE_URL:-}
+      TRUST_PROXY: ${TRUST_PROXY:-}
+      SESSION_HOURS: ${SESSION_HOURS:-}
+      RING_SECONDS: ${RING_SECONDS:-}
+      CALLS_PER_MINUTE: ${CALLS_PER_MINUTE:-}
+      PING_INTERVAL_MS: ${PING_INTERVAL_MS:-}
+      HOST: 0.0.0.0
+    ports:
+      - '127.0.0.1:8100:8100' # the page, for the proxy with HTTPS
+      - '127.0.0.1:8099:8099' # the connector, for a YapYeti without Docker
+    logging:
+      options: { max-size: 10m, max-file: '3' }
