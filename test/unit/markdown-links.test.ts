@@ -27,12 +27,16 @@ describe('markdownLinks', () => {
   });
 
   it.each([
-    ['open brackets', '['.repeat(500_000) + ']('.repeat(500_000)],
-    ['one per line', '[a](\n'.repeat(300_000)],
-    ['good links', '![a](b.jpg) '.repeat(100_000)],
-  ])('reads a long answer at once: %s', (_case, text) => {
-    const start = performance.now();
-    for (const link of markdownLinks(text)) expect(link.end).toBeGreaterThan(link.start);
-    expect(performance.now() - start).toBeLessThan(3000);
+    ['open brackets', '['.repeat(500_000) + ']('.repeat(500_000), 0],
+    ['one per line', '[a](\n'.repeat(300_000), 0],
+    ['good links', '![a](b.jpg) '.repeat(100_000), 100_000],
+  ])('reads a long answer at once: %s', (_case, text, count) => {
+    // Of the processor, and only of the reading: the clock also counts what the machine does for others.
+    const before = process.cpuUsage();
+    const links = [...markdownLinks(text)];
+    const took = process.cpuUsage(before).user / 1000;
+    expect(links).toHaveLength(count);
+    // It takes some 30 ms at most. What reads the rest of the text again for each piece takes over a second.
+    expect(took).toBeLessThan(500);
   });
 });

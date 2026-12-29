@@ -16,9 +16,9 @@ import {
   communitySubjectSchema,
 } from '@validate/validate.schema';
 
-import { Area, examples, whatsappErrors } from '../description';
+import { Area, examples, joinRequestTexts, whatsappErrors } from '../description';
 
-const { community: communityJid, group: groupJid, phone, invite: inviteCode } = examples;
+const { community: communityJid, group: groupJid, phone, otherPhone, personLid, invite: inviteCode } = examples;
 const changed = 'It was changed.';
 const access =
   '`joinApprovalMode` says whether joining needs approval, and `allowNonAdminSubGroupCreation` whether everyone can add groups or only the administrators. `null` means that WhatsApp did not say it.';
@@ -70,7 +70,7 @@ export const communityArea: Area = {
       summary: 'List the requests to join a community',
       schema: communityJidSchema,
       example: { communityJid },
-      returns: 'Who is waiting to be approved.',
+      returns: joinRequestTexts.waiting,
     },
     'POST /community/create/:instanceName': {
       summary: 'Create a community',
@@ -146,10 +146,11 @@ export const communityArea: Area = {
     },
     'POST /community/updateJoinRequests/:instanceName': {
       summary: 'Approve or reject requests to join',
+      details: joinRequestTexts.order,
       schema: communityJoinRequestsSchema,
-      example: { communityJid, action: 'approve', participants: [phone] },
+      example: { communityJid, action: 'approve', participants: [personLid, otherPhone] },
       status: 201,
-      returns: 'One result per person. `status: "200"` is done.',
+      returns: joinRequestTexts.outcome,
     },
     'POST /community/updateSubject/:instanceName': {
       summary: 'Change the name of a community',

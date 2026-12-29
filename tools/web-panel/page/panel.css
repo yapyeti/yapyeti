@@ -172,6 +172,21 @@ button:disabled {
   font-weight: 400;
 }
 
+.bare {
+  padding-inline: 0;
+  background: none;
+  font-weight: 400;
+  text-decoration: underline 1px;
+  text-underline-offset: 0.2em;
+}
+
+.acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem 1rem;
+  align-items: center;
+}
+
 .go {
   background: var(--go);
   color: var(--on-go);

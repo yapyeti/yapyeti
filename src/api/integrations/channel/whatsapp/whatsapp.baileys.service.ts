@@ -205,8 +205,11 @@ import {
   reconnectNote,
 } from './baileys-reconnect';
 import { BaileysMessageProcessor } from './baileysMessage.processor';
+import { AccountLimitsService } from './features/account-limits.service';
 import { CommunityService } from './features/community.service';
 import { ExtrasService } from './features/extras.service';
+import { isAboutJoinRequests, JoinRequestService, personOf, turnedAway } from './features/join-request.service';
+import { JoinRuleService } from './features/join-rule.service';
 import { NewsletterService } from './features/newsletter.service';
 import type { FeatureDependencies } from './features/whatsapp.feature';
 import { shouldPersistConnectionStatus } from './helpers/connectionStatus.helper';
@@ -448,15 +451,40 @@ export class BaileysStartupService extends ChannelStartupService {
   /** When the import that is running began. One that never answers must not hold the next ones for ever. */
   private lostMessagesSince?: number;
 
+  /** WhatsApp has sent all that it kept while this instance was disconnected. */
+  private hasReceivedPending = false;
+
   private readonly featureDependencies: FeatureDependencies = {
     client: () => this.client,
     whatsappNumber: (data) => this.whatsappNumber(data),
     groupMetadata: (groupJid) => this.getGroupMetadataCache(groupJid),
     recordSent: (message, options) => this.recordSentMessage(message, options),
+    groupAtHand: (groupJid) => this.groupAtHand(groupJid, GROUP_METADATA_TTL_MS),
+    knownLidOf: (phone) => this.knownLidOf(phone),
+    phoneOfLid: (lid) => this.phoneOfLid(lid),
+    rememberAddresses: (pairs) => this.attempt('Addresses of people', () => this.rememberAddresses(pairs)),
+    turnedAway: (groupJid, people) => this.attempt('Rules to join', () => this.joinRules.keepOut(groupJid, people)),
   };
   public readonly communities = new CommunityService(this.featureDependencies);
   public readonly newsletters = new NewsletterService(this.featureDependencies);
   public readonly extras = new ExtrasService(this.featureDependencies);
+  public readonly joinRequests = new JoinRequestService(this.featureDependencies);
+  public readonly joinRules = new JoinRuleService({
+    prisma: this.prismaRepository,
+    instanceId: () => this.instanceId,
+    isOpen: () => this.connectionStatus.state === 'open',
+    hasCaughtUp: () => this.hasReadAll(),
+    ignoresGroups: async () => !!(await this.findSettings())?.groupsIgnore,
+    requests: this.joinRequests,
+    announce: (notice) => this.sendDataWebhook(Events.GROUP_JOIN_REQUEST, notice),
+    attempt: (step, run) => this.attempt(step, run),
+  });
+  public readonly accountLimits = new AccountLimitsService({
+    client: () => this.client,
+    isOpen: () => this.connectionStatus.state === 'open',
+    announce: (notice) => this.sendDataWebhook(Events.ACCOUNT_LIMITS_UPDATE, notice),
+    pause: (reason) => this.pauseSending(reason),
+  });
 
   /** Real voice calls (baileys-voip). Inert unless VOIP_ENABLED=true. */
   public readonly voip = new VoipCallService({
@@ -492,7 +520,12 @@ export class BaileysStartupService extends ChannelStartupService {
         });
       },
       write: async (instanceId, config, access) => {
-        const data = { config: { ...config }, connector: { ...access.connector }, limits: { ...access.limits } };
+        const data = {
+          config: { ...config },
+          connector: { ...access.connector },
+          limits: { ...access.limits },
+          limitsPermission: { ...access.limitsPermission },
+        };
         await this.prismaRepository.voipSetting.upsert({
           where: { instanceId },
           create: { instanceId, ...data },
@@ -554,6 +587,17 @@ export class BaileysStartupService extends ChannelStartupService {
     return !!this.reconnectTimer || this.opening > 0;
   }
 
+  private isBooting = false;
+  private hasOpened = false;
+
+  /** On its way to the first connection since it was loaded. One that waits for its phone to be linked is not. */
+  public get isStarting() {
+    if (this.hasOpened || this.endSession) return false;
+    // Before there is a socket, only an account that was connected once has its number in the row.
+    if (this.client ? !isLinked(this.client.authState?.creds) : !this.instance.ownerJid) return false;
+    return this.isBooting || this.isReconnecting || this.stateConnection.state === 'connecting';
+  }
+
   private connectionEventOrder = 0;
   private connectionStatusWrites: Promise<unknown> = Promise.resolve();
 
@@ -588,6 +632,7 @@ export class BaileysStartupService extends ChannelStartupService {
     clearTimeout(this.reconnectTimer);
     this.reconnectTimer = undefined;
     this.stopHelpers();
+    this.joinRules.halt();
     try {
       // WhatsApp already knows that these arrived, and Baileys discards the ones it still groups when it ends.
       this.client?.ev.flush();
@@ -598,6 +643,7 @@ export class BaileysStartupService extends ChannelStartupService {
       const { authState } = this.instance;
       if (authState && authState === this.unsavedAuthState) await this.saveCredentials();
       await this.eventProcessingQueue;
+      await this.joinRules.end();
     }
   }
 
@@ -609,6 +655,7 @@ export class BaileysStartupService extends ChannelStartupService {
     clearTimeout(this.reconnectTimer);
     this.reconnectTimer = undefined;
     this.stopHelpers();
+    this.joinRules.halt();
 
     this.messageProcessor.onDestroy();
     await this.voip.detach();
@@ -874,6 +921,7 @@ export class BaileysStartupService extends ChannelStartupService {
               stop,
               isAlbumItem(args[1]) || (args[0] === 'status@broadcast' && args[2]?.[STATUS_CONTINUATION] === true),
               args[1],
+              (mayAsk) => this.accountLimits.newChatsStop(mayAsk),
             ),
         }),
       });
@@ -1050,6 +1098,8 @@ export class BaileysStartupService extends ChannelStartupService {
         return this.eventEmitter.emit('no.connection', this.instance.name);
       }
 
+      // Another phone is going to be linked: its first connection is still to come.
+      this.hasOpened = false;
       let pairingStopped = false;
       const count = ++this.instance.qrcode.count;
 
@@ -1137,6 +1187,7 @@ export class BaileysStartupService extends ChannelStartupService {
     }
 
     if (connection) {
+      this.hasOpened ||= connection === 'open';
       this.stateConnection = {
         state: connection,
         statusReason: (lastDisconnect?.error as Boom)?.output?.statusCode ?? 200,
@@ -1356,12 +1407,17 @@ export class BaileysStartupService extends ChannelStartupService {
     this.mayHaveReconnectNote = true;
     const eventOrder = this.connectionEventOrder;
     const connect = async () => {
-      if (!wasConnected && !(await this.canResume())) {
-        this.logger.info('Closed without a linked phone, or stopped: it is not connected at boot');
-        return;
+      this.isBooting = true;
+      try {
+        if (!wasConnected && !(await this.canResume())) {
+          this.logger.info('Closed without a linked phone, or stopped: it is not connected at boot');
+          return;
+        }
+        await turn();
+        if (eventOrder === this.connectionEventOrder) await this.connectToWhatsapp();
+      } finally {
+        this.isBooting = false;
       }
-      await turn();
-      if (eventOrder === this.connectionEventOrder) await this.connectToWhatsapp();
     };
     try {
       await connect();
@@ -1704,6 +1760,7 @@ export class BaileysStartupService extends ChannelStartupService {
     this.stopHelpers();
     // Before anything is awaited: Baileys is already connecting, and what it says without a listener is lost.
     this.eventHandler();
+    this.accountLimits.listen(client);
 
     this.client.ws.on('CB:call', (packet) => {
       const payload = { event: 'CB:call', packet: packet };
@@ -1713,6 +1770,11 @@ export class BaileysStartupService extends ChannelStartupService {
     this.client.ws.on('CB:ack,class:call', (packet) => {
       const payload = { event: 'CB:ack,class:call', packet: packet };
       this.sendDataWebhook(Events.CALL, payload, true, ['websocket']);
+    });
+
+    this.client.ws.on('CB:notification,type:w:gp2', (notification: BinaryNode) => {
+      if (isAboutJoinRequests(notification)) this.announceJoinRequests(notification);
+      this.keepOutTurnedAway(notification);
     });
 
     this.client.ws.on('CB:stream:error', (node: { attrs?: { code?: string | number }; content?: unknown }) => {
@@ -2916,8 +2978,7 @@ export class BaileysStartupService extends ChannelStartupService {
   private async contactName({ key, pushName }: WAMessage, stored?: string): Promise<string> {
     if (isJidGroup(key.remoteJid)) {
       // Only if it is at hand: a name is not worth a query to WhatsApp.
-      const kept = this.keepsGroupMetadata() ? await groupMetadataCache.get(this.groupKey(key.remoteJid)) : undefined;
-      return kept?.data?.subject || stored || '';
+      return (await this.groupAtHand(key.remoteJid))?.subject || stored || '';
     }
     const theirs = key.fromMe === false && (isPnUser(key.remoteJid) || isLidUser(key.remoteJid));
     return (theirs && pushName?.trim() ? pushName : stored) || '';
@@ -3005,6 +3066,17 @@ export class BaileysStartupService extends ChannelStartupService {
   private async phoneOfLid(lid: string): Promise<string | null> {
     const phone = await this.attempt('Phone of a LID', () => this.client.signalRepository.lidMapping.getPNForLID(lid));
     return phone ? jidNormalizedUser(phone) : null;
+  }
+
+  /** The session of the phone goes with it to the LID, or the next message of that person could not be read. */
+  private async rememberAddresses(pairs: { lid: string; pn: string }[]) {
+    const known = await Promise.all(pairs.map(({ pn }) => this.knownLidOf(pn)));
+    const learned = pairs.filter(({ lid }, index) => known[index] !== lid);
+    if (!learned.length) return;
+
+    const { signalRepository } = this.client;
+    await signalRepository.lidMapping.storeLIDPNMappings(learned);
+    for (const { lid, pn } of learned) await signalRepository.migrateSession(pn, lid);
   }
 
   /** The encrypted editions whose content has not come yet, by who edits and what. Only the last ones: some never do. */
@@ -3339,6 +3411,50 @@ export class BaileysStartupService extends ChannelStartupService {
     },
   };
 
+  /**
+   * From the notification itself, which names each person with their phone, and whose id tells one that WhatsApp repeats
+   * from somebody who asks again. In the queue of the events: nobody is announced as gone before asking.
+   */
+  private announceJoinRequests(notification: BinaryNode) {
+    const { from, id } = notification.attrs;
+    const announcedKey = `join_request_${this.instanceId}_${from}_${id}`;
+
+    const announce = async () => {
+      if (this.endSession) return;
+      const settings = (await this.attempt('Settings', () => this.findSettings())) ?? this.localSettings;
+      if (settings?.groupsIgnore || (id && (await this.baileysCache.get(announcedKey)))) return;
+
+      const notices = await this.joinRequests.notices(notification);
+      if (!notices.length) this.logger.warn('A request to join a group names nobody: it was not announced');
+      for (const notice of notices) {
+        this.sendDataWebhook(Events.GROUP_JOIN_REQUEST, notice);
+        this.joinRules.consider(notice);
+      }
+      if (id) await this.baileysCache.set(announcedKey, true, 60 * 60 * 24);
+    };
+    this.eventProcessingQueue = this.eventProcessingQueue.then(() => this.attempt('Join requests', announce));
+  }
+
+  /**
+   * In the same queue as the requests, and from the same notifications: Baileys holds its own event while it goes through
+   * what came during a disconnection, and whoever was taken out would be admitted again before it. Also with the groups
+   * ignored, which can be only for a while.
+   */
+  private keepOutTurnedAway(notification: BinaryNode) {
+    const people = turnedAway(notification);
+    if (!people.length) return;
+    this.eventProcessingQueue = this.eventProcessingQueue.then(() =>
+      this.featureDependencies.turnedAway(notification.attrs.from, people),
+    );
+  }
+
+  private async hasReadAll() {
+    // Asked before waiting, because what comes from here on is not in this queue yet, and after, in case that it dropped.
+    const { hasReceivedPending } = this;
+    await this.eventProcessingQueue;
+    return hasReceivedPending && this.hasReceivedPending;
+  }
+
   private readonly labelHandle = {
     [Events.LABELS_EDIT]: async (label: Label) => {
       if (this.labelAssociationSnapshotCollector) {
@@ -3447,6 +3563,7 @@ export class BaileysStartupService extends ChannelStartupService {
       if (events['messages.upsert']) noteIncoming(this.instanceId, events['messages.upsert'].messages);
       // Outside the queue: a close must reconnect even while an earlier message waits for the database.
       if (events['connection.update'] && client === this.client && !this.endSession) {
+        this.hasReceivedPending = events['connection.update'].receivedPendingNotifications ?? this.hasReceivedPending;
         this.connectionUpdate(events['connection.update']).catch((error) => this.logger.error(error));
       }
       // Outside it too: when the server stops, many messages before them would leave the credentials unsaved.
@@ -6589,6 +6706,12 @@ export class BaileysStartupService extends ChannelStartupService {
     return (REDIS?.ENABLED && REDIS?.URI !== '') || LOCAL?.ENABLED;
   }
 
+  /** What is stored of a group: WhatsApp is not asked. */
+  private async groupAtHand(groupJid: string, maxAge = Infinity): Promise<GroupMetadata | undefined> {
+    const kept = this.keepsGroupMetadata() ? await groupMetadataCache.get(this.groupKey(groupJid)) : undefined;
+    return kept && Date.now() - kept.timestamp <= maxAge ? kept.data : undefined;
+  }
+
   private async updateGroupMetadataCache(groupJid: string, metadata?: GroupMetadata) {
     // Without a cache the fetched metadata would be thrown away, and each fetch counts against the rate limit.
     if (!this.keepsGroupMetadata()) return null;
@@ -6935,6 +7058,12 @@ export class BaileysStartupService extends ChannelStartupService {
   public async updateGParticipant(update: GroupUpdateParticipantDto) {
     try {
       const participants = update.participants.map((p) => createJid(p));
+      if (update.action === 'remove') {
+        await this.featureDependencies.turnedAway(
+          update.groupJid,
+          participants.map((jid) => personOf(jid)),
+        );
+      }
       const updateParticipants = (await this.client.groupParticipantsUpdate(
         update.groupJid,
         participants,

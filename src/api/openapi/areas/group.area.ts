@@ -6,6 +6,7 @@ import {
   groupJidSchema,
   groupJoinApprovalSchema,
   groupJoinRequestsSchema,
+  groupJoinRulesSchema,
   groupRequestsJidSchema,
   groupSendInviteSchema,
   toggleEphemeralSchema,
@@ -17,13 +18,15 @@ import {
   updateSettingsSchema,
 } from '@validate/validate.schema';
 
-import { Area, examples, whatsappErrors } from '../description';
+import { Area, examples, joinRequestTexts, whatsappErrors } from '../description';
 
-const { group: groupJid, phone, otherPhone, invite: inviteCode } = examples;
+const { group: groupJid, phone, otherPhone, personLid, invite: inviteCode } = examples;
 const changed = 'It was changed.';
 
 const joined =
   'The group it joined. If the group asks for approval there is no `groupJid`, and `waitingForApproval: true` says that an administrator has to accept the account.';
+const joinRules =
+  'The rules, as they are now. `stopped` says why they stopped on their own, or is `null`. `lastDay` has whom they asked WhatsApp to accept in the last 24 hours, in `person`, and how it ended, in `decision`: `approved`, `refused`, or `asked` when WhatsApp did not say it or refused the whole order.';
 const joinErrors = {
   400: 'The code is not valid, or the instance is not of WhatsApp Web.',
   404: 'There is no instance with that name, or it could not join: `message` says why. Ask for a new link only if this one expired or was revoked. After a timeout, look first if the account is already in the group.',
@@ -168,15 +171,29 @@ export const groupArea: Area = {
       errors: whatsappErrors,
       schema: groupRequestsJidSchema,
       example: { groupJid },
-      returns: 'Who is waiting to be approved.',
+      returns: joinRequestTexts.waiting,
     },
     'POST /group/updateJoinRequests/:instanceName': {
       summary: 'Approve or reject requests to join',
+      details: joinRequestTexts.order,
       errors: whatsappErrors,
       schema: groupJoinRequestsSchema,
-      example: { groupJid, action: 'approve', participants: [phone] },
+      example: { groupJid, action: 'approve', participants: [personLid, otherPhone] },
       status: 201,
-      returns: 'One result per person. `status: "200"` is done.',
+      returns: joinRequestTexts.outcome,
+    },
+    'GET /group/joinRules/:instanceName': {
+      summary: 'Get the rules that accept the requests to join',
+      returns: joinRules,
+    },
+    'POST /group/joinRules/:instanceName': {
+      summary: 'Accept with rules the requests to join',
+      details:
+        'Off until you turn it on. Each rule is for one group, and accepts the phones of `phones`, those that begin with one of `phonePrefixes`, or, with both, those that meet both. `perDay` is the most people that WhatsApp is asked to accept in 24 hours, in all the groups together, and there is no default. `secondsBetween` is the time between one person and the next, 60 if you do not say it.\n\n**In doubt, nobody is accepted**: the event `GROUP_JOIN_REQUEST` arrives again, with `data.action` in `needs_review` and the reason in `data.reason`. When WhatsApp does not answer an order, asks to go slower or refuses something that is not about the person, such as a full group, the rules stop until you send `"enabled": true` again.\n\nWhat you do not send stays as it was: `{"enabled": false}` turns them off and keeps them.',
+      schema: groupJoinRulesSchema,
+      example: { enabled: true, perDay: 20, rules: [{ groupJid, phones: [phone, otherPhone], phonePrefixes: ['1'] }] },
+      status: 201,
+      returns: joinRules,
     },
     'POST /group/updateJoinApproval/:instanceName': {
       summary: 'Choose whether joining needs approval',

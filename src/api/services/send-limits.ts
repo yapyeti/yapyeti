@@ -1,7 +1,7 @@
 import type { PrismaRepository } from '@api/repository/repository.service';
 import { mysqlKeyIs } from '@utils/mysqlMessageKey';
 import { postgresTable } from '@utils/postgresSchema';
-import { jidNormalizedUser, type WASocket } from 'baileys';
+import { areJidsSameUser, isJidBot, isLidUser, isPnUser, jidNormalizedUser, readTcToken, type WASocket } from 'baileys';
 
 import {
   cancellableWait as wait,
@@ -19,15 +19,16 @@ import {
 import { typingNotice } from './typing-notice';
 
 export const defaults = { perMinute: 10, perDay: 200, unknownPerDay: 3, typingMs: 3000 };
-type Limits = typeof defaults & { pace?: Pace };
+type Limits = typeof defaults & { pace?: Pace; stopNewChats?: boolean };
 type Entry = { at: number; unknown: boolean };
 
-export function validLimits(value: typeof defaults & { pace?: Partial<Pace> }) {
-  const keys = value && 'pace' in value ? 5 : 4;
+export function validLimits(value: typeof defaults & { pace?: Partial<Pace>; stopNewChats?: boolean }) {
+  const { pace, stopNewChats, ...numbers } = value ?? {};
   return (
     value &&
-    Object.keys(value).length === keys &&
-    (keys === 4 || validPace(value.pace)) &&
+    Object.keys(numbers).length === Object.keys(defaults).length &&
+    (!('pace' in value) || validPace(pace)) &&
+    (!('stopNewChats' in value) || typeof stopNewChats === 'boolean') &&
     Object.entries({ perMinute: 60, perDay: 2000, unknownPerDay: 100, typingMs: 15000 }).every(([key, max]) => {
       const n = value[key as keyof typeof defaults];
       return Number.isInteger(n) && n >= (key === 'unknownPerDay' ? 0 : 1) && n <= max;
@@ -129,6 +130,27 @@ async function knownPeer(db: PrismaRepository, id: string, jid: string, findAlia
   return alias ? known(alias) : false;
 }
 
+/**
+ * WhatsApp limits the new chats, and nothing else, so only somebody new is held back. For WhatsApp, whoever gave this
+ * account a token is not new; whoever has written to it is not either, although their token is missing.
+ */
+async function assertMayWriteTo(
+  db: PrismaRepository,
+  id: string,
+  socket: WASocket,
+  jid: string,
+  newChatsStop: () => ReturnType<NewChatsStop>,
+) {
+  const isPerson = (isPnUser(jid) || isLidUser(jid)) && !isJidBot(jid);
+  const { id: phone, lid } = socket.user ?? {};
+  if (!isPerson || areJidsSameUser(jid, phone) || areJidsSameUser(jid, lid)) return;
+  if (await knownPeer(db, id, jid, () => aliasOf(socket, jid))) return;
+  if (await readTcToken(socket, jid)) return;
+
+  const stop = await newChatsStop();
+  if (stop) throw new SendRefusedError(stop.reason, stop.waitMs);
+}
+
 /** Current state of the instance. Throws when it is suspended. */
 async function readState(db: PrismaRepository, id: string) {
   const row = await db.instance.findUniqueOrThrow({
@@ -139,6 +161,9 @@ async function readState(db: PrismaRepository, id: string) {
   return { ...row, sendLimits: (row?.sendLimits ?? null) as Limits | null };
 }
 type State = Awaited<ReturnType<typeof readState>>;
+
+/** Why the account cannot write to somebody new right now, when WhatsApp has said so. `mayAsk`: if it is not known, ask. */
+type NewChatsStop = (mayAsk: boolean) => Promise<{ reason: string; waitMs?: number } | undefined>;
 
 type Reservation = { isKnown: () => Promise<unknown>; first?: State; dueAt?: number };
 
@@ -179,6 +204,9 @@ export function isAlbumItem(content?: Record<string, any>) {
   return !!content?.albumParentKey || content?.association?.type === 'MEDIA_ALBUM';
 }
 
+/** They are about a message that is already there. */
+const startsNoChat = (content?: Record<string, any>) => !!(content?.delete || content?.edit || content?.react);
+
 /** Keeps HTTP 429 and its Retry-After. Call it first in any catch that would rewrite the error. */
 export function rethrowRefusal(error: unknown) {
   if (error instanceof SendRefusedError) throw error;
@@ -193,8 +221,15 @@ export async function guardedSend<T>(
   stop: (reason: string) => Promise<void>,
   continuation = false,
   content?: Record<string, any>,
+  newChatsStop?: NewChatsStop,
 ): Promise<T> {
-  const check = async () => void (await readState(db, id));
+  /** `hasWaited`: it was looked at before its turn. Something may have arrived since, and WhatsApp is not asked again. */
+  const assertNewChat = async ({ sendLimits }: State, hasWaited: boolean) => {
+    if (!sendLimits?.stopNewChats || !newChatsStop || startsNoChat(content)) return;
+    if (hasWaited && !(await newChatsStop(false))) return;
+    await assertMayWriteTo(db, id, socket, jid, () => newChatsStop(!hasWaited));
+  };
+  const check = async () => assertNewChat(await readState(db, id), true);
 
   const paced = async (pace: Pace) => {
     const alias = await aliasOf(socket, jid);
@@ -240,6 +275,8 @@ export async function guardedSend<T>(
       const state = await readState(db, id);
       if (!state.sendLimits?.pace) dropLane(id);
       if (continuation || !state.sendLimits) return await send();
+      // Before the turn and the quota: a message that does not leave takes neither.
+      await assertNewChat(state, false);
       return await (state.sendLimits.pace ? paced(state.sendLimits.pace) : fixed(state));
     } catch (error) {
       const reason = warning(error);

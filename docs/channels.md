@@ -76,15 +76,15 @@ Voice calls only. If WhatsApp gives no link, Baileys may not report the code and
 
 ## Requests to join a group
 
+To choose whether joining needs the approval of an administrator:
+
 ```bash
-curl "$URL/group/joinRequests/$INSTANCE?groupJid=120363000000000002@g.us" -H "apikey: $KEY"
-curl -X POST "$URL/group/updateJoinRequests/$INSTANCE" -H "apikey: $KEY" -H 'Content-Type: application/json' \
-  -d '{"groupJid":"120363000000000002@g.us","action":"approve","participants":["34600000001"]}'
 curl -X POST "$URL/group/updateJoinApproval/$INSTANCE" -H "apikey: $KEY" -H 'Content-Type: application/json' \
   -d '{"groupJid":"120363000000000002@g.us","mode":"on"}'
 ```
 
-`updateJoinRequests` returns a `status` per person (`200` is done). Approving people has no cap.
+`mode` is `on` or `off`. How to know at once who asks to join, and how to admit or reject them, is in
+[Requests to join a group](join-requests.md).
 
 ## `confirmed`
 

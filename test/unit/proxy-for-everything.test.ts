@@ -656,6 +656,7 @@ describe('an account that cannot connect because of its proxy', () => {
   /** Its row in the database, and what is told of it. */
   function starting(row: any, proxy: any, server?: any) {
     const phone = account(proxy, server);
+    phone.service.instance.ownerJid = '15550100001@s.whatsapp.net';
     const instance = {
       // As slow as a database: two that read at once see the same.
       findUnique: async () => (await new Promise((resolve) => setTimeout(resolve, 5)), { ...row }),
@@ -692,6 +693,64 @@ describe('an account that cannot connect because of its proxy', () => {
     await settled();
     expect(told).toHaveLength(1);
     expect(refs.configs).toEqual([]);
+  });
+
+  it('is starting until it has its first connection, also while it waits for another try', async () => {
+    const late = starting({ connectionStatus: 'open' }, null, EMPTY_LIST).service;
+    expect(late.isStarting).toBe(false);
+    let turn!: () => void;
+    const boot = late.connectAtBoot(true, () => new Promise<void>((resolve) => (turn = resolve)));
+    expect(late.isStarting).toBe(true);
+    turn();
+    await boot;
+    expect(late.isStarting).toBe(true);
+    await late.stop();
+    expect(late.isStarting).toBe(false);
+
+    const { service } = starting({ connectionStatus: 'open' }, null);
+    await service.connectAtBoot(true, async () => undefined);
+    expect(service.client).toBeDefined();
+    service.stateConnection = { state: 'connecting' };
+    expect(service.isStarting).toBe(true);
+    // Without a linked phone it waits for somebody, and not for WhatsApp.
+    const { authState } = service.client;
+    const me = { id: '15550100001:1@s.whatsapp.net' };
+    for (const creds of [{}, { me, pairingCode: 'ABCD1234' }]) {
+      service.client.authState = { creds };
+      expect(service.isStarting).toBe(false);
+    }
+    service.client.authState = authState;
+    await service.connectionUpdate({ connection: 'open' }).catch(() => undefined);
+    service.stateConnection = { state: 'connecting' };
+    expect(service.isStarting).toBe(false);
+
+    // Another phone is linked: it has a first connection again.
+    await service.connectionUpdate({ qr: 'made-up' }).catch(() => undefined);
+    service.stateConnection = { state: 'connecting' };
+    expect(service.isStarting).toBe(true);
+  });
+
+  it('is not starting when the server stopped with its first QR code on the screen', async () => {
+    const { service } = starting({ connectionStatus: 'connecting' }, null);
+    delete service.instance.ownerJid;
+    void service.connectAtBoot(true, () => new Promise(() => undefined));
+    expect(service.isStarting).toBe(false);
+    await service.stop();
+  });
+
+  it('is not starting after somebody closes the session, although its turn had not come', async () => {
+    const { service } = starting({ connectionStatus: 'open' }, null);
+    void service.connectAtBoot(true, () => new Promise(() => undefined));
+    expect(service.isStarting).toBe(true);
+    await service.stop();
+    expect(service.isStarting).toBe(false);
+  });
+
+  it('is not starting when it is left closed because no phone is linked', async () => {
+    const { service } = starting({ connectionStatus: 'close' }, null);
+    await service.connectAtBoot(false, async () => undefined);
+    expect(service.client).toBeUndefined();
+    expect(service.isStarting).toBe(false);
   });
 
   it('is tried again after a restart although the limit of reconnections had stopped it', async () => {

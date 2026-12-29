@@ -357,6 +357,37 @@ describe('who gets in and who adds groups to a community', () => {
   });
 });
 
+describe('taking people out of a community', () => {
+  const communityJid = '120363000000000001@g.us';
+  const change = async (action: 'add' | 'remove') => {
+    const steps: unknown[] = [];
+    const client = {
+      communityParticipantsUpdate: async (_: string, people: string[]) => {
+        steps.push('WhatsApp');
+        return people.map((jid) => ({ jid, status: '200' }));
+      },
+    };
+    const turnedAway = async (...told: unknown[]) => void steps.push(told);
+    const service = new CommunityService({ client: () => client, turnedAway } as any);
+    await service.updateParticipants({ communityJid, action, participants: ['15550100001', '100000000000002@lid'] });
+    return steps;
+  };
+
+  it('tells the rules to join before asking WhatsApp, so that they do not let them in again', async () => {
+    const people = [
+      { lid: null, phone: '15550100001@s.whatsapp.net' },
+      { lid: '100000000000002@lid', phone: null },
+    ];
+
+    // It takes them out of its groups too, and which those are is not known here.
+    expect(await change('remove')).toEqual([[null, people], 'WhatsApp']);
+  });
+
+  it('says nothing to them when it adds people', async () => {
+    expect(await change('add')).toEqual(['WhatsApp']);
+  });
+});
+
 describe('what reaches client.sendMessage', () => {
   const extras = (client: unknown) =>
     new ExtrasService({

@@ -1,9 +1,9 @@
 // The sign over the booth: lit if WhatsApp is connected. With the places to go to, and the menu.
 import { at, button, byKey, h, icon, link, paint } from './dom.js';
-import { languageButtons, theme, themeButton } from './look.js';
+import { languageButtons, logo, theme, themeButton } from './look.js';
 import { go } from './routes.js';
 import { askToLeave } from './session.js';
-import { lineName, state, t, update } from './store.js';
+import { isOwner, lineName, state, t, update } from './store.js';
 
 const crown = at('crown');
 
@@ -47,6 +47,7 @@ function menu() {
     ),
     phone && h('li', { class: 'narrow' }, phone),
     item('m-connection', texts.connection, () => visit('connection')),
+    isOwner() && state.about?.links?.allowed && item('m-calls', texts.calls, () => visit('allowed')),
     item('m-about', texts.about, () => visit('about')),
     languageButtons('item', then).map((one) => h('li', null, one)),
     h('li', null, themeButton('item', then)),
@@ -64,8 +65,8 @@ export function paintCrown() {
   const [short, long] = lines[line];
   const both = (one, other) => [h('span', { class: 'long' }, one), h('span', { class: 'short' }, other)];
   const current = (name) => ({ 'aria-current': view === name && 'page' });
-  paint(crown, [session, isMenuOpen, view, language, about?.links?.phone, line, theme()], () => [
-    button('brand', title, 'brand', () => visit('inbox')),
+  paint(crown, [session, isMenuOpen, view, language, about?.links?.phone, about?.links?.allowed, line, theme()], () => [
+    button('brand', logo(title), 'brand', () => visit('inbox')),
     h(
       'nav',
       { 'aria-label': texts.open },

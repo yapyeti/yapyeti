@@ -1,11 +1,21 @@
 import { WAMonitoringService } from '@api/services/monitor.service';
 import { BadRequestException, NotFoundException } from '@exceptions';
 
+import type { AccountLimitsService } from './account-limits.service';
 import type { CommunityService } from './community.service';
 import type { ExtrasService } from './extras.service';
+import type { JoinRequestService } from './join-request.service';
+import type { JoinRuleService } from './join-rule.service';
 import type { NewsletterService } from './newsletter.service';
 
-type Features = { communities: CommunityService; newsletters: NewsletterService; extras: ExtrasService };
+type Features = {
+  communities: CommunityService;
+  newsletters: NewsletterService;
+  extras: ExtrasService;
+  joinRequests: JoinRequestService;
+  joinRules: JoinRuleService;
+  accountLimits: AccountLimitsService;
+};
 
 /** The other channels (Cloud API, Evolution, EvoHub) have none of these functions. */
 export function featureOf<K extends keyof Features>(

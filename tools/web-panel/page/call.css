@@ -1,0 +1,422 @@
+/* The call, with the sign and the scene of the phone in the browser, over the card. */
+
+.side {
+  display: flex;
+  flex: 0 0 20rem;
+  flex-direction: column;
+  gap: var(--bar);
+  order: 1; /* also beside the pages that are not a chat */
+  min-width: 0;
+}
+
+.side:not(:has(> :not([hidden]))) {
+  display: none;
+}
+
+/* Under the call, without a card, the glass goes on. */
+.side:has(> .card[hidden])::after {
+  content: '';
+  flex: 1;
+  background: var(--glass);
+}
+
+.call {
+  display: grid;
+  flex: none;
+  gap: var(--bar);
+}
+
+/* ---- who it is */
+
+.sign {
+  display: grid;
+  justify-items: center;
+  padding: 0.5rem 1rem 0.625rem;
+  background: var(--sign);
+  box-shadow: var(--glow);
+  color: var(--on-sign);
+  text-align: center;
+  transition:
+    background-color 0.25s,
+    color 0.25s;
+}
+
+[data-light='half'] > .sign {
+  background: var(--sign-half);
+  box-shadow: none;
+}
+
+[data-light='off'] > .sign {
+  background: var(--sign-off);
+  box-shadow: none;
+  color: var(--text);
+}
+
+[data-shot='ring'] > .sign {
+  animation: lights 2.4s ease-in-out infinite;
+}
+
+@keyframes lights {
+  50% {
+    background-color: var(--sign);
+  }
+}
+
+.caller {
+  max-width: 100%;
+  padding: 0;
+  background: none;
+  font-size: 1.875rem;
+  font-stretch: 58%;
+  font-weight: 300;
+  line-height: 1.1;
+  text-align: inherit;
+  overflow-wrap: anywhere;
+}
+
+p.caller {
+  padding-block: 0.375rem;
+}
+
+button.caller {
+  text-decoration: underline 1px;
+  text-underline-offset: 0.2em;
+}
+
+.sign :focus-visible {
+  outline-color: currentColor;
+}
+
+.caller-number {
+  font-variant-numeric: tabular-nums;
+}
+
+.caller-labels {
+  font-size: 0.9375rem;
+}
+
+/* ---- the Y of the brand, in the corner of the picture */
+
+.call > .sign {
+  grid-area: 1 / 1;
+}
+
+.call > .scene,
+.call-brand {
+  grid-area: 2 / 1;
+}
+
+.call-brand {
+  place-self: start;
+  width: 1.875rem;
+  height: 1.875rem;
+  margin: 0.625rem;
+  object-fit: cover;
+  object-position: left;
+}
+
+/* ---- how it goes, over the yeti */
+
+.scene {
+  --booth: url('/voip-browser-phone/page/night-booth-small.webp');
+  --face: 6.5rem;
+  display: grid;
+  align-content: end;
+  justify-items: center;
+  gap: 0.375rem;
+  min-height: 13rem;
+  padding: var(--face) 1rem 0.75rem;
+  background:
+    linear-gradient(transparent 45%, var(--glass) 82%),
+    var(--booth) center 30% / cover no-repeat,
+    var(--glass);
+  text-align: center;
+}
+
+[data-theme='light'] .scene {
+  --booth: url('/voip-browser-phone/page/day-booth-small.webp');
+}
+
+.scene > p {
+  max-width: var(--words, none);
+}
+
+/* The yeti at the right, and the time over the snow. */
+[data-shot='talk'] > .scene {
+  --words: 7.5rem;
+  --face: 2.5rem; /* with room for the two lines of who mutes, so that the buttons do not move */
+  justify-items: start;
+  background:
+    linear-gradient(90deg, var(--glass) 5%, transparent 65%),
+    url('/voip-browser-phone/page/night-face-small.webp') 70% 20% / cover no-repeat,
+    var(--glass);
+  text-align: start;
+}
+
+/* Under the face, in all the width: what went wrong and the button of the sound take more lines, and by day there is no
+   picture from so near. */
+.scene:has(> :is(.bad, button)),
+[data-theme='light'] [data-shot='talk'] > .scene {
+  --words: none;
+  --face: 6.5rem;
+  justify-items: center;
+  background:
+    linear-gradient(transparent calc(var(--face) - 2rem), var(--glass) var(--face)),
+    var(--booth) center 40% / cover no-repeat,
+    var(--glass);
+  text-align: center;
+}
+
+/* Without a picture, what it says goes between the Y and the same room at the other side. */
+[data-shot='over'] > .scene {
+  align-content: center;
+  min-height: 3.125rem;
+  padding: 0.75rem 3.125rem;
+  background: var(--glass) !important;
+}
+
+.time {
+  font-size: 3.25rem;
+  font-stretch: 50%;
+  font-variant-numeric: tabular-nums;
+  font-weight: 200;
+  line-height: 1;
+}
+
+/* ---- what can be done */
+
+.actions {
+  display: flex;
+  gap: var(--bar);
+}
+
+.actions:empty {
+  display: none;
+}
+
+.actions button {
+  flex: 1 1 45%;
+  min-height: 3.75rem;
+  padding-inline: 0.5rem;
+  font-size: 1.125rem;
+  animation: arm 0.5s;
+}
+
+.actions .plain {
+  border: 0;
+  background: var(--glass);
+  font-size: 1rem;
+}
+
+/* A second press on “Answer” would hang up. */
+@keyframes arm {
+  from,
+  to {
+    pointer-events: none;
+  }
+}
+
+/* It moves nothing, so it stays for who asks for less movement. */
+@media (prefers-reduced-motion: reduce) {
+  .actions button {
+    animation: arm 0.5s !important;
+  }
+}
+
+.mute[aria-pressed='true'] {
+  background: var(--text);
+  color: var(--glass);
+}
+
+.mute[aria-pressed='true']:focus-visible {
+  outline-color: var(--glass);
+}
+
+.actions .stop:disabled {
+  background: var(--sign-off);
+  color: var(--soft);
+}
+
+.call-button {
+  width: 100%;
+  min-height: 3.25rem;
+  font-size: 1.125rem;
+}
+
+.calling:not(:empty) {
+  margin-top: 0.875rem;
+}
+
+.calling .nothing {
+  margin-top: 0.375rem;
+}
+
+.call-button,
+.actions :is(.go, .stop, .mute) {
+  display: inline-flex;
+  gap: 0.5rem;
+  align-items: center;
+  justify-content: center;
+}
+
+.call-button::before,
+.actions :is(.go, .stop, .mute)::before {
+  content: '';
+  flex: none;
+  width: 24px;
+  height: 24px;
+  background: currentColor;
+  clip-path: path('M5.4.2c1-.3 2 .2 2.4 1.2l1.7 4.2c.4.9.1 1.9-.6 2.5L6.8 9.8a17 17 0 0 0 7.4 7.4l1.7-2.1c.6-.7 1.6-1 2.5-.6l4.2 1.7c1 .4 1.5 1.4 1.2 2.4l-.8 3a3 3 0 0 1-3 2.2C9 23.5.5 15 .2 4a3 3 0 0 1 2.2-3z');
+}
+
+.actions .stop::before {
+  rotate: 135deg;
+}
+
+.actions .mute::before {
+  clip-path: path('M12 1a3.5 3.5 0 0 1 3.5 3.5v6a3.5 3.5 0 0 1-7 0v-6A3.5 3.5 0 0 1 12 1zM4.5 10.5h2a5.5 5.5 0 0 0 11 0h2a7.5 7.5 0 0 1-6.5 7.4V22h-2v-4.1a7.5 7.5 0 0 1-6.5-7.4z');
+}
+
+.actions .mute[aria-pressed='true']::before {
+  clip-path: path(evenodd, 'M12 1a3.5 3.5 0 0 1 3.5 3.5v6a3.5 3.5 0 0 1-7 0v-6A3.5 3.5 0 0 1 12 1zM4.5 10.5h2a5.5 5.5 0 0 0 11 0h2a7.5 7.5 0 0 1-6.5 7.4V22h-2v-4.1a7.5 7.5 0 0 1-6.5-7.4zM2.6 1.2 22.8 21.4l-1.4 1.4L1.2 2.6z');
+}
+
+.head .call-button {
+  flex: none;
+  width: auto;
+  min-height: var(--touch);
+  padding-inline: 0.75rem;
+  font-size: 1rem;
+}
+
+/* ---- a narrow computer: with the call or the card there is only room for the list or for the chat */
+
+@media (max-width: 74.99rem) {
+  .booth:not([data-pane='card']) .side:not(:has(> .call:not([hidden]))) {
+    display: none;
+  }
+}
+
+@media (min-width: 48rem) and (max-width: 74.99rem) {
+  .booth:not([data-pane='list']):has(.call:not([hidden])) .list,
+  .booth[data-pane='list']:has(.call:not([hidden])) :is(.chat, .empty:not(.alone)) {
+    display: none;
+  }
+
+  .booth:has(.call:not([hidden])) .list {
+    flex: 1;
+  }
+
+  .booth:has(.call:not([hidden])) .chat .back {
+    display: grid;
+  }
+
+  .booth:not([data-pane='card']) .side:not(:has(> .card[hidden]))::after {
+    content: '';
+    flex: 1;
+    background: var(--glass);
+  }
+}
+
+/* ---- a phone: over what is on the screen, whatever it is */
+
+@media (max-width: 47.99rem) {
+  .side,
+  .booth[data-pane='card'] .side {
+    display: contents;
+  }
+
+  .side::after {
+    display: none;
+  }
+
+  .call {
+    order: -1;
+  }
+
+  .scene {
+    --face: 4rem;
+    min-height: 9rem;
+  }
+
+  /* While they talk, the card and the chat need the room. */
+  .call[data-shot='talk'] {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  [data-shot='talk'] > .actions {
+    grid-column: 1 / -1;
+  }
+
+  [data-shot='talk'] > .sign {
+    align-content: center;
+    justify-items: start;
+    padding-inline-end: 3.125rem;
+    text-align: start;
+  }
+
+  /* There is no picture then: in the sign, at the other side of the name. */
+  [data-shot='talk'] > .call-brand {
+    grid-area: 1 / 1;
+    justify-self: end;
+  }
+
+  .call[data-shot='talk'] > .scene {
+    grid-area: 1 / 2;
+    align-content: center;
+    justify-items: center;
+    width: 9rem; /* the same whatever it says: the name beside it would take another line, and move the buttons */
+    min-height: 6.75rem;
+    padding: 0.375rem 0.75rem;
+    background: var(--glass) !important;
+    text-align: center;
+  }
+
+  .time {
+    font-size: 2.25rem;
+  }
+
+  .actions button {
+    min-height: 3.25rem;
+  }
+
+  /* There is only room for the drawing. Its name is there for who does not see it. */
+  .head .call-button {
+    gap: 0;
+    font-size: 0;
+  }
+
+  /* There is one sign at a time. */
+  .booth:has(.call:not([hidden])) .head {
+    border-radius: 0;
+    background: var(--glass);
+    color: var(--text);
+  }
+}
+
+@media (max-height: 30rem) {
+  .call > .scene {
+    min-height: 3.125rem;
+    padding: 0.375rem 3.125rem;
+    background: var(--glass) !important;
+  }
+}
+
+@media (max-width: 47.99rem) and (max-height: 30rem) {
+  .call[data-shot='talk'] > .scene {
+    min-height: 0;
+  }
+}
+
+@media (forced-colors: active) {
+  .sign,
+  .scene {
+    border: 1px solid;
+  }
+
+  .call-button::before,
+  .actions button::before {
+    background: ButtonText !important;
+    forced-color-adjust: none;
+  }
+}

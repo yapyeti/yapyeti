@@ -1,5 +1,7 @@
 // The open conversation: who it is with, its messages, and what is on its way out.
 import { post } from './api.js';
+import { callButton, signOfCall } from './call.js';
+import { openCard } from './card.js';
 import { oldestFirst, sendsOf, viewOfSend } from './changes.js';
 import { at, button, byKey, h, icon, keepPlace, link, paint, sync } from './dom.js';
 import { closeFile, closeFiles, fileBox } from './files.js';
@@ -37,7 +39,7 @@ export function paintHead() {
     go({ pane: 'list', openId: null });
     (byKey(openId) ?? byKey('search'))?.focus();
   };
-  paint(at('head'), [language, openId, chat?.name, chat?.number, chat?.isGroup], () => {
+  paint(at('head'), [language, openId, chat?.name, chat?.number, chat?.isGroup, signOfCall(chat)], () => {
     if (!openId) return null;
     const below = chat?.isGroup ? t().list.group : chat?.name && numberOf(chat.number);
     return [
@@ -48,6 +50,8 @@ export function paintHead() {
         h('h2', { key: 'title', tabindex: '-1' }, chat ? nameOf(chat) : t().loading),
         below && h('p', null, below),
       ),
+      callButton('call-chat', chat, 'plain call-button'),
+      chat && button('to-card', t().chat.card, 'plain to-card', openCard),
     ];
   });
 }

@@ -1,4 +1,6 @@
 // Starts the page. Each part of it is painted by its own file, from what `store.js` knows.
+import { paintCall } from './call.js';
+import { paintCard } from './card.js';
 import { paintCompose } from './compose.js';
 import { paintHead, paintLog } from './conversation.js';
 import { paintCrown } from './crown.js';
@@ -19,6 +21,8 @@ register({
   head: paintHead,
   log: paintLog,
   compose: paintCompose,
+  call: paintCall,
+  card: paintCard,
   empty: paintEmpty,
   page: paintPage,
 });

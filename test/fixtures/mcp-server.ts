@@ -25,7 +25,7 @@ export async function startYapYeti() {
     chats: [] as Row[],
     messages: [] as Row[],
     /** Answers this instead, to what sends or calls. */
-    refusal: undefined as { status: number; body: unknown } | undefined,
+    refusal: undefined as { status: number; body: unknown; headers?: Record<string, string> } | undefined,
     /** Cuts the connection, to what sends or calls. */
     cuts: false,
     /** What happens when something that sends or calls arrives. */
@@ -62,8 +62,8 @@ export async function startYapYeti() {
     const body = text ? JSON.parse(text) : undefined;
     requests.push({ route, body });
 
-    const answer = (status: number, json: unknown) =>
-      response.writeHead(status, { 'content-type': 'application/json' }).end(JSON.stringify(json));
+    const answer = (status: number, json: unknown, headers = {}) =>
+      response.writeHead(status, { 'content-type': 'application/json', ...headers }).end(JSON.stringify(json));
     const key = request.headers.apikey;
     if (route === 'POST /verify-creds' && key === GLOBAL_KEY)
       return answer(200, { facebookUserToken: 'secret-of-meta' });
@@ -78,7 +78,7 @@ export async function startYapYeti() {
       state.messages.push(messageFrom(body.number, body.text, { pushName: null, key: { fromMe: true } }));
     }
     if (acts && state.cuts) return request.socket.destroy();
-    if (acts && state.refusal) return answer(state.refusal.status, state.refusal.body);
+    if (acts && state.refusal) return answer(state.refusal.status, state.refusal.body, state.refusal.headers);
     if (!answers[route]) return answer(404, { status: 404, response: { message: [`Cannot ${route}`] } });
     return answer(200, answers[route](body));
   }).listen(0, '127.0.0.1');

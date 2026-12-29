@@ -142,6 +142,8 @@ describe('the history of calls through the API', () => {
 
     await stop('SIGTERM');
     await start();
+    // The server answers before the instance is loaded.
+    await connected(0);
 
     const found: any[] = [];
     let cursor: string | null = null;

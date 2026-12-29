@@ -4,20 +4,25 @@
 // key of the instance, which stays here. What the page can ask for, and what it gets, is in API.md.
 //
 // Environment: YAPYETI_URL, INSTANCE, INSTANCE_KEY, PANEL_USERS, PANEL_OWNERS, PANEL_URL, TRUST_PROXY, SESSION_HOURS,
-// POLL_SECONDS, PHONE_PAGE_URL, HOST, PORT.
-// Keys, passwords, messages, names and numbers are never logged. The user who signs in, or connects WhatsApp, is.
+// POLL_SECONDS, PHONE_PAGE_URL, PHONE_SERVICE_URL, PHONE_USER, PHONE_PASSWORD, DATA_DIR, HOST, PORT.
+// Keys, passwords, messages, notes, names and numbers are never logged. The user who signs in, connects WhatsApp, deletes a
+// card, calls, declines a call or changes who can be called is. Of a number that they add or take off, only its last digits.
 import { readFileSync } from 'node:fs';
 import http from 'node:http';
 import { isIPv6 } from 'node:net';
 
+import { Cards } from './cards.mjs';
 import { dispositionOf, MAX_FILE_BYTES, shownAs } from './files.mjs';
 import { Inbox } from './inbox.mjs';
 import { hasKey, hideKeys, keepSecret } from './keys.mjs';
+import { People } from './people.mjs';
+import { Phone } from './phone.mjs';
 import { Refusal } from './refusal.mjs';
+import { isGroup } from './rows.mjs';
 import { Sends } from './sends.mjs';
 import { settingsFrom } from './settings.mjs';
 import { Room, Turns } from './turns.mjs';
-import { Allowance, Door, MAX_PAGES_PER_USER, Sessions } from './users.mjs';
+import { Allowance, CALL_EXTRA_MS, Door, MAX_PAGES_PER_USER, Sessions } from './users.mjs';
 import { createYapYeti, GlobalKeyError } from './yapyeti.mjs';
 
 const MB = 1_048_576;
@@ -25,6 +30,8 @@ const BEAT_MS = 15_000; // proxies cut what is silent for a minute, and a page k
 const MAX_PAGES = 200;
 /** The log says it of every page, once, and not without end. */
 const cutLines = new Allowance(MAX_PAGES, 1);
+/** Of each person. The phone lets the whole team call ten times a minute. */
+const LINES_PER_MINUTE = 10;
 /** What waits for a page to read it. The longest message takes 400 KB. */
 const MAX_UNREAD_BYTES = MB;
 /** For a page that has more than that to come back. */
@@ -39,14 +46,19 @@ const ANSWER_MAX_MS = 5 * 60_000;
 const SMALL_ANSWER_BYTES = 16 * 1_024;
 const SMALL_FILE_BYTES = 2 * MB;
 const NUMBER = /^[1-9]\d{4,14}$/;
+/** Of who can be called: a number, or how it begins. */
+const ENTRY = /^([1-9]\d{4,14}|[1-9]\d{0,13}\*)$/;
+const MAX_CALLS_AT_ONCE = 100;
 
 /** Condition 1.b of LICENSE: whoever runs the system has to see it. Do not remove it. */
 const NOTICE = 'This system uses Evolution API';
 const PROJECT = 'https://github.com/yapyeti/yapyeti/blob/main';
+const GUIDE = `${PROJECT}/docs/web-panel.md`;
 const { version: VERSION } = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8'));
 
 const settings = settingsFrom(process.env);
 keepSecret(settings.key);
+if (settings.phone) keepSecret(settings.phone.password);
 const { origin: ORIGIN, isHttps: IS_HTTPS } = settings;
 // With `__Host-` no other address of the same domain can put its own.
 const COOKIE = IS_HTTPS ? '__Host-panel' : 'panel';
@@ -80,14 +92,15 @@ const HEADERS = {
     // `data:` is the QR and `blob:` the files of the messages, which the page asks for with fetch.
     "img-src 'self' data: blob:",
     'media-src blob:',
-    "connect-src 'self'",
+    // Written whole: for some browsers 'self' does not take in the WebSocket.
+    `connect-src 'self'${settings.phone ? ` ${ORIGIN.replace(/^http/, 'ws')}` : ''}`,
     "base-uri 'none'",
     "form-action 'none'",
     "frame-ancestors 'none'",
     "require-trusted-types-for 'script'",
     "trusted-types 'none'",
   ].join('; '),
-  'permissions-policy': 'microphone=(), camera=(), geolocation=()',
+  'permissions-policy': `microphone=(${settings.phone ? 'self' : ''}), camera=(), geolocation=()`,
   'referrer-policy': 'no-referrer',
   'x-content-type-options': 'nosniff',
   'x-frame-options': 'DENY',
@@ -99,16 +112,23 @@ const HEADERS = {
 
 /** The rest is asked for each time, so that a new version is not mixed with the one before. */
 const CAN_WAIT = { 'cache-control': 'private, max-age=3600' };
-const page = (name, type) => ({
+const page = (name, type, folder = './page') => ({
   headers: { ...HEADERS, 'content-type': type, ...(/^(font|image)\//.test(type) && CAN_WAIT) },
-  body: readFileSync(new URL(`./page/${name}`, import.meta.url)),
+  body: readFileSync(new URL(`${folder}/${name}`, import.meta.url)),
 });
+/** What the page takes of the phone in the browser as it is there: its sound, how it says things, and its pictures. */
+const ofPhone = (name, type) => page(name, type, '../voip-browser-phone/page');
 const FILES = new Map([
   ['/', page('index.html', 'text/html; charset=utf-8')],
+  ['/allowed.js', page('allowed.js', 'text/javascript; charset=utf-8')],
   ['/api.js', page('api.js', 'text/javascript; charset=utf-8')],
   ['/booth-day.webp', page('booth-day.webp', 'image/webp')],
   ['/booth-night.webp', page('booth-night.webp', 'image/webp')],
   ['/booth.css', page('booth.css', 'text/css; charset=utf-8')],
+  ['/call.css', page('call.css', 'text/css; charset=utf-8')],
+  ['/call.js', page('call.js', 'text/javascript; charset=utf-8')],
+  ['/card.css', page('card.css', 'text/css; charset=utf-8')],
+  ['/card.js', page('card.js', 'text/javascript; charset=utf-8')],
   ['/changes.js', page('changes.js', 'text/javascript; charset=utf-8')],
   ['/compose.js', page('compose.js', 'text/javascript; charset=utf-8')],
   ['/connection.js', page('connection.js', 'text/javascript; charset=utf-8')],
@@ -118,17 +138,22 @@ const FILES = new Map([
   ['/files.js', page('files.js', 'text/javascript; charset=utf-8')],
   ['/icon.svg', page('icon.svg', 'image/svg+xml')],
   ['/inbox.css', page('inbox.css', 'text/css; charset=utf-8')],
+  ['/labels.js', page('labels.js', 'text/javascript; charset=utf-8')],
   ['/links.js', page('links.js', 'text/javascript; charset=utf-8')],
   ['/list.js', page('list.js', 'text/javascript; charset=utf-8')],
   ['/live.js', page('live.js', 'text/javascript; charset=utf-8')],
   ['/load.js', page('load.js', 'text/javascript; charset=utf-8')],
   ['/login.js', page('login.js', 'text/javascript; charset=utf-8')],
+  ['/logo-dark.svg', page('logo-dark.svg', 'image/svg+xml')],
+  ['/logo-light.svg', page('logo-light.svg', 'image/svg+xml')],
   ['/look.js', page('look.js', 'text/javascript; charset=utf-8')],
   ['/notices.js', page('notices.js', 'text/javascript; charset=utf-8')],
+  ['/noting.js', page('noting.js', 'text/javascript; charset=utf-8')],
   ['/pages.css', page('pages.css', 'text/css; charset=utf-8')],
   ['/pages.js', page('pages.js', 'text/javascript; charset=utf-8')],
   ['/panel.css', page('panel.css', 'text/css; charset=utf-8')],
   ['/panel.js', page('panel.js', 'text/javascript; charset=utf-8')],
+  ['/phone.js', page('phone.js', 'text/javascript; charset=utf-8')],
   ['/routes.js', page('routes.js', 'text/javascript; charset=utf-8')],
   ['/saira-latin.woff2', page('saira-latin.woff2', 'font/woff2')],
   ['/saira.css', page('saira.css', 'text/css; charset=utf-8')],
@@ -139,15 +164,24 @@ const FILES = new Map([
   ['/texts.js', page('texts.js', 'text/javascript; charset=utf-8')],
   ['/theme.js', page('theme.js', 'text/javascript; charset=utf-8')],
   ['/words.js', page('words.js', 'text/javascript; charset=utf-8')],
+  ['/voip-browser-phone/page/sound.js', ofPhone('sound.js', 'text/javascript; charset=utf-8')],
+  ['/voip-browser-phone/page/texts.js', ofPhone('texts.js', 'text/javascript; charset=utf-8')],
+  ['/voip-browser-phone/page/night-booth-small.webp', ofPhone('night-booth-small.webp', 'image/webp')],
+  ['/voip-browser-phone/page/night-face-small.webp', ofPhone('night-face-small.webp', 'image/webp')],
+  ['/voip-browser-phone/page/day-booth-small.webp', ofPhone('day-booth-small.webp', 'image/webp')],
+  // Where sound.js looks for it.
+  ['/worklet.js', ofPhone('worklet.js', 'text/javascript; charset=utf-8')],
 ]);
 
 // ---- what the panel keeps
 
 const door = new Door(settings.users);
-const sessions = new Sessions(settings.sessionMs, 1);
+const sessions = new Sessions(settings.sessionMs, LINES_PER_MINUTE);
 const api = createYapYeti({ ...settings, onGlobalKey: stopForGlobalKey });
-const inbox = new Inbox(api, { pollMs: settings.pollMs, encode: encodeEvent, log });
+const cards = new Cards({ folder: settings.dataDir, instance: settings.instance, people: new People(), log });
+const inbox = new Inbox(api, { cards, pollMs: settings.pollMs, encode: encodeEvent, log });
 const sends = new Sends(api, inbox);
+const phone = settings.phone && new Phone(settings.phone, { api, inbox, encode: encodeEvent, log });
 // An answer of YapYeti is several times larger in memory than on its way, so only so many at once.
 const reads = new Turns({ atOnce: 6, perPerson: 3, waiting: 40 });
 /** What was read and its page has not taken yet. */
@@ -181,9 +215,11 @@ class Page {
       Page.open.delete(this);
       session.pages.delete(this);
       inbox.leave(this);
+      phone?.leave(this);
     });
     res.writeHead(200, { ...HEADERS, 'content-type': 'text/event-stream', 'x-accel-buffering': 'no' });
     inbox.enter(this);
+    phone?.enter(this);
   }
 
   /** Many long messages at once are more than a page takes in a moment. It misses the rest, and then loads it. */
@@ -197,6 +233,7 @@ class Page {
       clearTimeout(this.behind);
       this.isBehind = false;
       inbox.catchUp(this);
+      phone?.show(this);
     });
   }
 
@@ -285,7 +322,9 @@ async function logIn({ req, session, answer }) {
     for (const one of session.pages) one.end();
     sessions.close(session);
   }
-  const setCookie = cookie(sessions.open(user), Math.ceil(settings.sessionMs / 1_000));
+  // The browser keeps it for longer than it opens anything: a call can take the session a while further.
+  const lastsMs = settings.sessionMs + (phone ? CALL_EXTRA_MS : 0);
+  const setCookie = cookie(sessions.open(user), Math.ceil(lastsMs / 1_000));
   answer(200, { user, role: roleOf(user) }, { 'set-cookie': setCookie });
 }
 
@@ -336,7 +375,44 @@ async function sendFile({ res, params: [chatId, messageId], query, session, sign
   }
 }
 
+// ---- what the team writes of each person
+
+/** Of a group there is no card: it is nobody. */
+function personOf(chatId) {
+  const address = inbox.addressOf(chatId);
+  if (isGroup(address)) throw new Refusal(400, 'onlyPeople');
+  return address;
+}
+const tellNote = (chatId, note) => inbox.tell('note', { chatId, note });
+/** What the query says is a text. */
+const versionIn = (query) => Number(query.get('version'));
+
 const ID = '([\\w-]{1,64})';
+
+/** What the log says of a change, or nothing if it is not valid. One at a time, so that what went wrong is of that one. */
+function limitsChange({ isAnyone, add, remove, atOnce, ...others }) {
+  const given = [isAnyone, add, remove, atOnce].filter((one) => one !== undefined);
+  if (given.length !== 1 || Object.keys(others).length) return undefined;
+  const isEntry = (entry, shape) => typeof entry === 'string' && shape.test(entry);
+  if (typeof isAnyone === 'boolean')
+    return isAnyone ? 'let any number be called' : 'let only the numbers of the list be called';
+  if (isEntry(add, NUMBER)) return `added ${hidden(add)} to who can be called`;
+  if (isEntry(remove, ENTRY)) return `took ${hidden(remove)} off who can be called`;
+  if (Number.isInteger(atOnce) && atOnce >= 1 && atOnce <= MAX_CALLS_AT_ONCE)
+    return `set the calls at once to ${atOnce}`;
+  return undefined;
+}
+/** At most a third of its digits, so that nobody can tell whose number it is. */
+const hidden = (entry) =>
+  entry.endsWith('*')
+    ? 'a beginning of numbers'
+    : `the number ending in ${entry.slice(-Math.min(3, Math.floor(entry.length / 3)))}`;
+
+/** Only with a phone, here or in its own page, there is something to say of who can be called. */
+const needPhone = () => {
+  if (!settings.phonePage) throw new Refusal(404, 'noPhone');
+};
+
 const route = (method, path, run, who = 'team') => ({ method, path: new RegExp(`^${path}$`), run, who });
 /** All that there is. `who`: anybody, the team (whoever is in) or an owner. */
 const ROUTES = [
@@ -371,15 +447,28 @@ const ROUTES = [
       yapyeti: yapyeti ?? null,
       notice: NOTICE,
       links: {
-        documentation: `${PROJECT}/docs/web-panel.md`,
+        documentation: GUIDE,
         license: `${PROJECT}/LICENSE`,
         sendLimits: `${PROJECT}/docs/send-limits.md`,
-        phone: settings.phonePage ?? null,
+        // With the phone inside there is nowhere else to go.
+        phone: (!phone && settings.phonePage) || null,
+        allowed: settings.phonePage ? `${GUIDE}#who-can-be-called` : null,
       },
     });
   }),
 
-  route('GET', '/api/chats', async (ask) => ask.answer(200, await read(ask, () => inbox.list(ask.query.get('after'))))),
+  route('GET', '/api/chats', async (ask) => {
+    const { query, signal, answer } = ask;
+    answer(200, await read(ask, () => inbox.list({ cursor: query.get('after') ?? undefined, signal })));
+  }),
+  // In the body: a proxy keeps the addresses in its log, and there would be the names and the numbers of people.
+  route('POST', '/api/search', async (ask) => {
+    const { req, signal, answer } = ask;
+    const { after: cursor, label, query } = await readJson(req, MAX_LOGIN_BYTES);
+    if ([cursor, label, query].some((one) => one !== undefined && typeof one !== 'string'))
+      throw new Refusal(400, 'badRequest');
+    answer(200, await read(ask, () => inbox.list({ cursor, label, query, signal })));
+  }),
   route('GET', `/api/chats/${ID}/messages`, async (ask) => {
     const {
       params: [chatId],
@@ -399,11 +488,125 @@ const ROUTES = [
     ask.answer(200, {});
   }),
   route('GET', `/api/chats/${ID}/files/${ID}`, sendFile),
+
+  route('GET', `/api/chats/${ID}/card`, ({ params: [chatId], query, answer }) => {
+    const address = personOf(chatId);
+    const isDoubtful = cards.people.isDoubtful(address);
+    answer(200, { chat: inbox.chatOf(address), isDoubtful, ...cards.notesOf(address, query.get('before')) });
+  }),
+  route(
+    'DELETE',
+    `/api/chats/${ID}/card`,
+    ({ params: [chatId], session, answer }) => {
+      const address = personOf(chatId);
+      cards.forget(address);
+      log(`${session.user} deleted a card`);
+      inbox.tell('forgotten', { chatId: inbox.idOf(address) });
+      inbox.tellCard(chatId);
+      inbox.tellLabels();
+      answer(200, {});
+    },
+    'owner',
+  ),
+  route('POST', `/api/chats/${ID}/notes`, async ({ req, params: [chatId], session, answer }) => {
+    const { id, text } = await readJson(req, MAX_BODY_BYTES);
+    const address = personOf(chatId);
+    const note = cards.addNote(address, { id, text, by: session.user, name: inbox.chatOf(address).name });
+    tellNote(inbox.idOf(address), note);
+    answer(200, note);
+  }),
+  route('POST', `/api/chats/${ID}/notes/${ID}`, async ({ req, params: [chatId, id], session, answer }) => {
+    const { text, version } = await readJson(req, MAX_BODY_BYTES);
+    const address = personOf(chatId);
+    const note = cards.changeNote(address, id, { text, version, by: session.user });
+    tellNote(inbox.idOf(address), note);
+    answer(200, note);
+  }),
+  route('DELETE', `/api/chats/${ID}/notes/${ID}`, ({ params: [chatId, id], query, session, answer }) => {
+    const address = personOf(chatId);
+    // Gone already, there is nothing to tell.
+    if (cards.deleteNote(address, id, versionIn(query)))
+      tellNote(inbox.idOf(address), { id, isDeleted: true, by: session.user });
+    answer(200, {});
+  }),
+  route('POST', `/api/chats/${ID}/labels/${ID}`, ({ params: [chatId, id], answer }) => {
+    const address = personOf(chatId);
+    cards.putLabel(address, id, inbox.chatOf(address).name);
+    inbox.tellCard(chatId);
+    inbox.tellLabels();
+    answer(200, { labels: cards.labelsOf(address) });
+  }),
+  route('DELETE', `/api/chats/${ID}/labels/${ID}`, ({ params: [chatId, id], answer }) => {
+    const address = personOf(chatId);
+    cards.takeLabel(address, id);
+    inbox.tellCard(chatId);
+    inbox.tellLabels();
+    answer(200, { labels: cards.labelsOf(address) });
+  }),
+  route('GET', '/api/labels', ({ answer }) => answer(200, { labels: cards.labels() })),
+  route('POST', '/api/labels', async ({ req, answer }) => {
+    const { name } = await readJson(req, MAX_LOGIN_BYTES);
+    const label = cards.makeLabel(name);
+    inbox.tellLabels();
+    answer(200, label);
+  }),
+  route('POST', `/api/labels/${ID}`, async ({ req, params: [id], answer }) => {
+    const { name, version } = await readJson(req, MAX_LOGIN_BYTES);
+    const label = cards.renameLabel(id, { name, version });
+    inbox.tellLabels();
+    answer(200, label);
+  }),
+  route('DELETE', `/api/labels/${ID}`, ({ params: [id], query, answer }) => {
+    cards.deleteLabel(id, versionIn(query));
+    inbox.tellLabels();
+    answer(200, {});
+  }),
+
   route('GET', '/api/sends', ({ answer }) => answer(200, { sends: sends.pending() })),
   route('DELETE', `/api/sends/${ID}`, ({ params: [id], answer }) => {
     sends.discard(id);
     answer(200, {});
   }),
+
+  route('POST', '/api/phone/decline', async ({ req, session, answer }) => {
+    const { id } = await readJson(req, MAX_LOGIN_BYTES);
+    if (!phone) throw new Refusal(404, 'noPhone');
+    phone.decline(id, session.user);
+    answer(202, {});
+  }),
+
+  route(
+    'GET',
+    '/api/calls/allowed',
+    async (asked) => {
+      needPhone();
+      asked.answer(200, await read(asked, () => api.callLimits()));
+    },
+    'owner',
+  ),
+  // The number goes in the body: a proxy keeps the addresses in its log.
+  route(
+    'POST',
+    '/api/calls/allowed',
+    async (asked) => {
+      needPhone();
+      const { req, session, answer } = asked;
+      const change = await readJson(req, MAX_LOGIN_BYTES);
+      const said = limitsChange(change);
+      if (!said) throw new Refusal(400, Object.keys(change).join() === 'add' ? 'badNumber' : 'badRequest');
+      let now;
+      try {
+        now = await read(asked, () => api.changeCallLimits(change));
+      } catch (error) {
+        // Without an answer it can be saved, and only here is it known who asked for it.
+        if (error.isUnknown) log(`${session.user} ${said}, and it is not known if it was saved`);
+        throw error;
+      }
+      log(`${session.user} ${said}`);
+      answer(200, now);
+    },
+    'owner',
+  ),
 
   route(
     'POST',
@@ -477,14 +680,23 @@ async function handle(req, res) {
     await found.run({ req, res, session, params, query: new URLSearchParams(search), signal: gone.signal, answer });
   } catch (error) {
     if (gone.signal.aborted) return;
-    const { status = 500, code, retryAfter } = error instanceof Refusal ? error : { code: 'failed' };
-    if (status === 500) logStranger(`a request failed: ${error.code ?? error.name}`);
-    answer(status, { error: code, retryAfter }, retryAfter && { 'retry-after': String(retryAfter) });
+    const refuse = (why) => {
+      const { status = 500, code, retryAfter, more } = why instanceof Refusal ? why : { code: 'failed' };
+      if (status === 500) logStranger(`a request failed: ${why.code ?? why.name}`);
+      answer(status, { error: code, retryAfter, ...more }, retryAfter && { 'retry-after': String(retryAfter) });
+    };
+    try {
+      refuse(error);
+    } catch (noRoom) {
+      // One that has a whole note inside can be too much for who does not read the answers.
+      refuse(noRoom);
+    }
   }
 }
 
 // ---- start and stop
 
+let isStopping = false;
 const busy = new WeakSet();
 /**
  * Without Host, or with a body in pieces: each piece takes far more memory than its byte. No page sends them, and whoever
@@ -503,9 +715,34 @@ const server = http.createServer({ requireHostHeader: false }, (req, res) => {
   if (busy.has(socket) || isStrange(req)) return socket.destroy();
   busy.add(socket);
   for (const end of ['finish', 'close']) res.once(end, () => busy.delete(socket));
-  void handle(req, res);
+  // One that nobody expected ends this request, and not the panel of everybody.
+  handle(req, res).catch(() => res.destroy());
 });
 for (const event of ['checkContinue', 'checkExpectation']) server.on(event, ({ socket }) => socket.destroy());
+
+const refuseLine = (tcp, status) => {
+  tcp.once('finish', () => tcp.destroy());
+  tcp.end(`HTTP/1.1 ${status}\r\nConnection: close\r\nContent-Length: 0\r\n\r\n`);
+};
+/** The line of a call, which is a WebSocket. Node does not pass it through the requests, so who may is looked at here. */
+async function openLine(req, tcp, head) {
+  tcp.on('error', () => tcp.destroy());
+  if (req.method !== 'GET' || busy.has(req.socket) || isStrange(req)) return tcp.destroy();
+  if (req.url !== '/api/phone/line') return refuseLine(tcp, '404 Not Found');
+  // A WebSocket takes the cookie also from the pages of others: only its origin tells them apart.
+  if (req.headers.origin !== ORIGIN) return refuseLine(tcp, '403 Forbidden');
+  const session = sessionOf(req);
+  // The call of now can take the session further, but not start another one.
+  if (!session || Date.now() >= session.expiresAt) return refuseLine(tcp, '401 Unauthorized');
+  if (!session.person.asks.take()) return refuseLine(tcp, '429 Too Many Requests');
+  const { 'sec-websocket-key': key = '', 'sec-websocket-version': version } = req.headers;
+  if (!/^[A-Za-z\d+/]{22}==$/.test(key) || version !== '13') return refuseLine(tcp, '400 Bad Request');
+  if (isStopping || !phone.hasRoom(session.user)) return refuseLine(tcp, '503 Service Unavailable');
+  if (!session.person.calls.take()) return refuseLine(tcp, '429 Too Many Requests');
+  await phone.join({ tcp, head, key, session }).catch(() => refuseLine(tcp, '503 Service Unavailable'));
+}
+if (phone) server.on('upgrade', openLine);
+
 server.maxConnections = MAX_CONNECTIONS;
 server.requestTimeout = REQUEST_TIMEOUT_MS;
 server.headersTimeout = REQUEST_TIMEOUT_MS;
@@ -520,7 +757,6 @@ await api.check().catch((error) => {
 
 server.listen(settings.port, settings.host, () => log(`panel on port ${server.address().port}, for ${ORIGIN}`));
 
-let isStopping = false;
 for (const signal of ['SIGTERM', 'SIGINT']) {
   process.on(signal, async () => {
     if (isStopping) return;
@@ -528,7 +764,11 @@ for (const signal of ['SIGTERM', 'SIGINT']) {
     server.close();
     // To cut a message halfway leaves nobody knowing whether it went out.
     await sends.stop();
+    phone?.stop();
     for (const one of Page.open) one.res.end();
-    setTimeout(() => process.exit(), 200);
+    setTimeout(() => {
+      cards.close();
+      process.exit();
+    }, 200);
   });
 }

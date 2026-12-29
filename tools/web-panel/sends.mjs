@@ -1,5 +1,5 @@
 // The messages that people send from the panel. WhatsApp can ban an account for what it sends, and the person who reads gets
-// every copy, so nothing here is ever tried again by itself.
+// every copy, so only what YapYeti says that it did not start is tried again by itself.
 //
 // A send can take a minute, more than what a proxy waits, and to hang up cancels it in YapYeti. So the page gets an answer at
 // once, and how it ended later, as an event. If the page is closed meanwhile, the message goes out all the same.
@@ -79,8 +79,7 @@ export class Sends {
 
   async #run(send, chatId) {
     const unread = await this.inbox.unreadOf(chatId).catch(() => []);
-    const to = await this.inbox.replyAddressOf(chatId).catch(() => undefined);
-    const how = to ? await this.api.send(to, send.text) : { state: 'notSent', error: 'unreachable' };
+    const how = await this.#give(send.text, chatId);
     this.#end(send, how);
     // To answer a chat reads it, as in the phone. Not before: who wrote would see that it was read, and no answer.
     if (how.state === 'sent') return this.inbox.markRead(chatId, unread).catch(() => undefined);
@@ -88,6 +87,18 @@ export class Sends {
     // What follows was written to go after this one.
     const chat = this.inbox.idOf(send.address);
     this.#leaveOut(({ address }) => this.inbox.idOf(address) === chat, 'previousNotSent');
+  }
+
+  /** Only in a chat that is there: nobody gets a first message from here. */
+  async #give(text, chatId) {
+    let to;
+    try {
+      if (!(await this.inbox.isThere(chatId))) return { state: 'notSent', error: 'notStarted' };
+      to = await this.inbox.replyAddressOf(chatId);
+    } catch {
+      return { state: 'notSent', error: 'unreachable' };
+    }
+    return this.api.send(to, text);
   }
 
   #end(send, { state, ref, error, retryAfter }) {

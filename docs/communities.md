@@ -31,8 +31,8 @@ curl "$URL/community/find/$INSTANCE?communityJid=120363000000000001@g.us" -H "ap
 | POST `revokePrivateInvite` | `{"communityJid":"C","participant":"34600000001"}` | `{revoked}` |
 | GET `participants` | `?communityJid=C` | `{participants}` |
 | POST `updateParticipant` | `{"communityJid":"C","action":"add","participants":["34600000001"]}` | `{participants:[{jid, status}]}` |
-| GET `joinRequests` | `?communityJid=C` | `{requests}` |
-| POST `updateJoinRequests` | `{"communityJid":"C","action":"approve","participants":["34600000001"]}` | `{participants:[{jid, status}]}` |
+| GET `joinRequests` | `?communityJid=C` | `{requests}`: see [Requests to join](join-requests.md#communities) |
+| POST `updateJoinRequests` | `{"communityJid":"C","action":"approve","participants":["34600000001"]}` | `{allDone, participants:[{jid, lid, phoneNumber, status, done, reason}]}` |
 | POST `updateSubject` | `{"communityJid":"C","subject":"Neighbours 12"}` | `{update}` |
 | POST `updateDescription` | `{"communityJid":"C","description":"News"}` (empty removes it) | `{update}` |
 | POST `updateSetting` | `{"communityJid":"C","action":"not_allow_non_admin_sub_group_creation"}` | `{update}` |
@@ -95,7 +95,8 @@ Two places still give the `joinApprovalMode` of Baileys, which says `false` for 
   `fetchAll` before creating another.
 * **`linked`:** read from the group once, after WhatsApp accepts the change. `null` means it could not be read.
   Baileys drops the answer of WhatsApp to a link; this API reads it, so a refused group returns an error.
-* **`status` per person:** `200` is done; any other value is the WhatsApp code for that person, with HTTP 201.
+* **`status` per person:** `200` is done; any other value is the WhatsApp code for that person, with HTTP 201. In
+  `updateJoinRequests` it can be `unknown`: WhatsApp did not name that person. `done` and `reason` say it in words.
 * **`updateParticipant` with `remove`** also takes the person out of the groups of the community.
 * **`requested: true`:** if the community asks for approval, as those made with `create` do, joining still needs an
   administrator.

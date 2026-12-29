@@ -49,6 +49,8 @@ A full quota or queue returns HTTP 429 with the reason and a `Retry-After` heade
 `/group/sendInvite` answers 200 when at least one number got the invite, and lists the others with their reason in `refused`. If the caller hangs up halfway through the list, it does not learn who
 already got it, and repeating the request sends it to them again.
 A suspended instance returns HTTP 400.
+While the server starts, or an instance is on its way to its first connection, a send can return HTTP 503 with `nothingSent: true` and `Retry-After`: nothing was sent, and it can be
+repeated. A 503 without them does not say so.
 
 A rate warning from WhatsApp (`429` or `rate-overlimit`), including one received while reading group data,
 pauses the sends and emits a connection.update event with stopped=true and the reason. The session and the
@@ -56,6 +58,12 @@ voice calls stay up. The pause ends with resumeSending. Two exceptions: WhatsApp
 connection with 429, and a refused pairing code, which happens before there is a session.
 Closes with 401, 403 or 440 suspend the instance, and a manual connect clears them.
 The existing 515 restart handshake is distinguished from a standalone 401 logout.
+
+## Stop when WhatsApp limits the account
+
+Off by default. With `"stopNewChats": true` in the configuration, nothing goes to somebody new while WhatsApp says that the account
+is restricted or has no new chats left: it answers 429, and the rest goes on. Posting a body without it turns it off. See
+[When WhatsApp limits an account](account-limits.md#stop-writing-to-new-people-meanwhile).
 
 ## The "typing…" and "recording…" indicator
 

@@ -27,6 +27,10 @@ upgrade unless the new release does the same.
 On top of upstream, marked `YapYeti` in the code: an answer without the expected catalog field is an error instead of an
 empty catalog, and these requests do not follow redirects, since their body carries the token of the account.
 
+It also makes a copy apart of the secret of each message that Baileys keeps in memory, the last 1024 of each connection.
+Taken with `Buffer.from`, each 32 bytes kept a whole block that Node shares, of 64 KB since 24.18: up to 64 MB an
+account. `test/unit/message-secret-memory.test.ts` covers it. Keep it on an upgrade until a release does the same.
+
 The `WA|...` token in it is the public one WhatsApp Web ships to every browser, not a secret of ours. The type
 declarations are not patched, so `before` is missing from them. Remove the upstream part when upgrading to a release with
 both fixes: `test/integration/whatsapp-features.integration.test.ts` covers them.

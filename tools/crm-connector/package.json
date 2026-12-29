@@ -1,0 +1,14 @@
+{
+  "name": "yapyeti-crm-connector",
+  "version": "1.0.0",
+  "description": "Logs the WhatsApp conversations and calls of a YapYeti instance in the contacts of a CRM",
+  "private": true,
+  "type": "module",
+  "main": "connector.mjs",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "start": "node --disable-warning=ExperimentalWarning connector.mjs"
+  }
+}

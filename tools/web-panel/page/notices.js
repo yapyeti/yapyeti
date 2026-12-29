@@ -1,10 +1,12 @@
 // What the person has to know, under the sign: the most important thing about the line, what just went wrong, and what they had
 // written and has no place any more.
+import { phoneTexts } from './call.js';
 import { visit } from './crown.js';
 import { at, button, byKey, h, link, paint } from './dom.js';
+import { asIsNow, forgetMissed, seePerson } from './phone.js';
 import { signOut, useHere } from './session.js';
 import { isOwner, lineName, openChat, state, t, update } from './store.js';
-import { problemText } from './words.js';
+import { moment, nameOf, problemText } from './words.js';
 
 const one = (key, text, ...more) => h('div', { class: 'notice', key: `notice-${key}` }, h('p', null, text), more);
 
@@ -34,6 +36,31 @@ function lineNotice() {
     return one('line', notice.stoppedOwner, href && link(href, notice.howToResume));
   }
   return null;
+}
+
+/** Whoever waits for a call has to know that none will ring. What is over in a moment, or is of WhatsApp, is told elsewhere. */
+const DEAF = ['lost', 'noEntry', 'disabled', 'noConnector', 'unreachable', 'refused'];
+function phoneNotice() {
+  const how = state.phone?.line;
+  if (!DEAF.includes(how) || lineName() !== 'connected') return null;
+  const { noCalls, lines } = t().call;
+  return one('phone', `${noCalls} ${lines[how] ?? phoneTexts().line[how]}`);
+}
+
+function missedNotice([key, { chat, number, times, at: time }]) {
+  const { call: texts, close } = t();
+  const text = `${texts.missed(nameOf(asIsNow(chat) ?? { number }), times)} · ${moment(time)}`;
+  const see = () => {
+    forgetMissed(key);
+    seePerson(chat);
+    byKey('card-title')?.focus();
+  };
+  return one(
+    `missed-${key}`,
+    text,
+    chat && button(`missed-see-${key}`, texts.seeCard, 'plain', see),
+    button(`missed-close-${key}`, close, 'plain', () => forgetMissed(key)),
+  );
 }
 
 function lostNotice(lost) {
@@ -73,7 +100,7 @@ function leaveNotice() {
 }
 
 export function paintNotices() {
-  const { session, language, line, status, view, about, problem, lost, role, isAskedToLeave } = state;
+  const { session, language, line, status, view, about, problem, lost, role, isAskedToLeave, missed } = state;
   if (!session) return paint(at('notices'), null, () => null);
   const isArriving = status?.history?.isArriving && lineName() === 'connected';
   // Each step of it would be said aloud.
@@ -93,6 +120,13 @@ export function paintNotices() {
     isAskedToLeave,
     isArriving,
     percent,
+    state.phone?.line,
+    [...missed].map(([key, { chat, number, times, at: time }]) => [
+      key,
+      nameOf(asIsNow(chat) ?? { number }),
+      times,
+      time,
+    ]),
   ];
   paint(at('notices'), sign, () => {
     const close = () => {
@@ -102,6 +136,8 @@ export function paintNotices() {
     return [
       isAskedToLeave && leaveNotice(),
       lineNotice(),
+      phoneNotice(),
+      [...missed].reverse().map(missedNotice),
       problem && one('problem', problemText(problem), button('problem-close', t().close, 'plain', close)),
       lost.map(lostNotice),
       isArriving && !openChat() && one('history', t().notice.history(percent)),

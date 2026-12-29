@@ -1,4 +1,5 @@
 import { once } from 'node:events';
+import { readdirSync, readFileSync } from 'node:fs';
 import http from 'node:http';
 import net from 'node:net';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -20,6 +21,7 @@ import {
   usersOf,
 } from '../fixtures/web-panel';
 
+const ROUTE = /route\(\s*'(\w+)',\s*['`](\/api\/[^'`]+)['`]/g;
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 const failure = (promise: Promise<unknown>) =>
   promise.then(
@@ -98,6 +100,20 @@ describe('the keys and the web panel', () => {
       await person.event('message', ({ message }) => message.isMine);
       await person.get('sends');
       await person.get(`sends/${id}`, { method: 'DELETE' });
+      const label = await person.get('labels', { body: { name: `of ${id}` } });
+      await person.get(`chats/${chat}/labels/${label.id}`, { method: 'POST' });
+      // Whoever writes down what they were told can write down the key.
+      const note = await person.get(`chats/${chat}/notes`, { body: { id, text: `a note with ${KEY}` } });
+      await person.get(`chats/${chat}/notes/${id}`, { body: { text: `another one with ${KEY}`, version: 9 } });
+      await person.get(`chats/${chat}/notes/${id}`, { body: { text: 'changed', version: note.version } });
+      await person.get(`labels/${label.id}`, { body: { name: `now of ${id}`, version: 1 } });
+      await person.get(`chats/${chat}/card`);
+      await person.get('search', { body: { label: label.id, query: 'ana' } });
+      await person.get(`chats/${chat}/notes/${id}?version=2`, { method: 'DELETE' });
+      await person.get(`chats/${chat}/labels/${label.id}`, { method: 'DELETE' });
+      await person.get(`labels/${label.id}?version=2`, { method: 'DELETE' });
+      await person.get('labels');
+      await person.get(`chats/${chat}/card`, { method: 'DELETE' });
       await person.get('nothing');
     }
     api.connection = 'close';
@@ -121,6 +137,8 @@ describe('the keys and the web panel', () => {
     const said = await useEverything();
     expect(said).toContain('a photo');
     expect(said).toContain('an answer');
+    expect(said).toContain('a note with ***');
+    expect(said).toContain('event: forgotten');
     for (const [name, secret] of Object.entries({ ...SECRETS, KEY, PASSWORD }))
       expect(said.includes(secret), name).toBe(false);
     // Every request went with the key, which is why it matters.
@@ -382,23 +400,15 @@ describe('the files of the web panel', () => {
 });
 
 describe('who can use the web panel', () => {
-  const ROUTES: [string, string][] = [
-    ['GET', 'events'],
-    ['GET', 'about'],
-    ['GET', 'chats'],
-    ['GET', 'chats/x/messages'],
-    ['POST', 'chats/x/messages'],
-    ['POST', 'chats/x/read'],
-    ['GET', 'chats/x/files/y'],
-    ['GET', 'sends'],
-    ['DELETE', 'sends/x'],
-    ['POST', 'connection/connect'],
-    ['POST', 'connection/restart'],
-  ];
+  // From the code, so that a new one is never without these checks.
+  const ROUTES = [...readFileSync('tools/web-panel/panel.mjs', 'utf8').matchAll(ROUTE)]
+    .map(([, method, path]) => [method, path.replace('/api/', '').replaceAll('${ID}', 'x')])
+    .filter(([, path]) => !['session', 'login', 'logout'].includes(path));
   const isAsked = () => api.requests.length;
 
   it('nobody without a session, nor with one that is made up or over', async () => {
     await start();
+    expect(ROUTES.length).toBeGreaterThan(20);
     const before = isAsked();
     const stranger = new Person(panel);
     for (const cookie of ['', '__Host-panel=invented', ana.cookie.replace('__Host-panel', 'panel')]) {
@@ -555,12 +565,58 @@ describe('who asks for too much of the web panel', () => {
       for (let i = 0; i < 4; i++) api.add({ conversation: `${round} ${i} ${text}` });
       await ana.event('message', ({ message }) => message.text.startsWith(`${round} 3 `));
     }
-    await eventually(() =>
-      expect(panel.logs.filter((line) => line.includes('it does not read'))).toHaveLength(idle.length),
-    );
+    // The system can still take what waited for one of them, and then it is not behind until more comes. So more comes.
+    let more = 0;
+    await eventually(async () => {
+      const start = `more ${more++} `;
+      api.add({ conversation: start + text });
+      await ana.event('message', ({ message }) => message.text.startsWith(start));
+      expect(panel.logs.filter((line) => line.includes('it does not read'))).toHaveLength(idle.length);
+    }, 40_000);
     expect(ana.isOver).toBe(false);
     expect((await ana.get('session')).user).toBe('ana');
     idle.forEach((socket) => socket.destroy());
+  }, 60_000);
+
+  it('a page that does not read has ten seconds to come back', async () => {
+    // The long waits of the panel go by a clock that only moves when it is told to: a busy computer does not change them.
+    const clock = `const { setTimeout: wait, clearTimeout: forget } = globalThis;
+      const held = new Map();
+      let [now, last] = [0, 0];
+      globalThis.setTimeout = (run, ms, ...given) => {
+        if (!(ms >= 1_000)) return wait(run, ms, ...given);
+        const timer = { id: ++last, at: now + ms, run: () => run(...given), unref: () => timer };
+        held.set(timer.id, timer);
+        console.log('held ' + timer.id);
+        return timer;
+      };
+      globalThis.clearTimeout = (timer) => held.delete(timer?.id) || forget(timer);
+      process.on('SIGUSR2', () => {
+        now += 1_000;
+        console.log('a second');
+        for (const timer of [...held.values()].filter(({ at }) => at <= now)) {
+          held.delete(timer.id);
+          console.log('over ' + timer.id);
+          timer.run();
+        }
+      });`;
+    await start({ NODE_OPTIONS: `--import data:text/javascript,${encodeURIComponent(clock)}` });
+    await ana.open();
+    const idle = await silent(eventsOf(leo));
+    const cutAt = () => panel.logs.findIndex((line) => line.includes('it does not read'));
+    const secondsIn = (lines: string[]) => lines.filter((line) => line === 'a second').length;
+    for (let second = 1; cutAt() < 0 && second <= 100; second++) {
+      for (let i = 0; i < 4; i++) api.add({ conversation: `${second} ${i} ${'x'.repeat(60_000)}` });
+      await ana.event('message', ({ message }) => message.text.startsWith(`${second} 3 `));
+      panel.child.kill('SIGUSR2');
+      await eventually(() => expect(secondsIn(panel.logs)).toBe(second));
+    }
+    // From the last time that it was behind: if the system takes what waited for it, it has another ten seconds.
+    const untilCut = panel.logs.slice(0, cutAt());
+    const [, timer] = untilCut.findLast((line) => line.startsWith('over ')).split(' ');
+    expect(secondsIn(untilCut.slice(untilCut.indexOf(`held ${timer}`)))).toBe(10);
+    expect(ana.isOver).toBe(false);
+    idle.destroy();
   }, 60_000);
 
   it('somebody who writes a lot at once does not cut the pages that do read', async () => {
@@ -584,8 +640,8 @@ describe('who asks for too much of the web panel', () => {
 
   it('the answers that a person asks for and does not read have a limit, and are not kept for ever', async () => {
     await start();
-    // Six bytes each, so that the network does not take a whole answer by itself.
-    for (let i = 0; i < 16; i++) api.add({ conversation: `${i} ${'\u0001'.repeat(60_000)}` });
+    // Six bytes each, and as many as fit twice in the 16 MB of a person: the network can take 6 MB by itself.
+    for (let i = 0; i < 22; i++) api.add({ conversation: `${i} ${'\u0001'.repeat(60_000)}` });
     const path = `chats/${await ana.chat()}/messages`;
     const wires = await Promise.all(
       Array.from({ length: 12 }, () =>
@@ -594,16 +650,73 @@ describe('who asks for too much of the web panel', () => {
     );
     let isOver = 0;
     for (const wire of wires) wire.once('close', () => isOver++);
-    // Two of them are almost 12 MB, and a third one does not fit in the 16 of a person.
+    // Two of them are almost 16 MB, and a third one does not fit.
     const found = await Promise.all(wires.map(startOf));
     expect(found.toSorted()).toEqual([...Array(2).fill('answered'), ...Array(10).fill('busy')]);
-    expect((await leo.get(path)).messages).toHaveLength(16);
-    // The panel cuts after 20 seconds without reading, or 40 if something still went out in the first 20.
+    expect((await leo.get(path)).messages).toHaveLength(22);
+    // The panel cuts after 20 seconds without reading, or 40 if something still went out in the first 20. The rest is for a
+    // computer that is busy, and to ask.
+    const since = Date.now();
     const isThereRoom = async () => expect((await ana.get(path)).status).toBe(200);
-    await vi.waitFor(isThereRoom, { timeout: 60_000, interval: 1_000 });
+    await vi.waitFor(isThereRoom, { timeout: 70_000, interval: 500 });
+    const took = Date.now() - since;
+    expect(took).toBeLessThan(40_000 + 3_000);
+    // Before, it would be that the network took them whole, and that there was nothing to cut.
+    expect(took).toBeGreaterThan(15_000);
     wires.forEach((wire) => wire.resume());
     await eventually(() => expect(isOver).toBe(wires.length));
   }, 90_000);
+
+  it('one that does not read does not stop the panel when even the refusal does not fit', async () => {
+    const large = (letters: number) => api.add({ conversation: '\u0001'.repeat(letters) });
+    for (let i = 0; i < 15; i++) large(60_000);
+    await start();
+    const path = `chats/${await ana.chat()}/messages`;
+    const note = { id: 'note'.padEnd(20, '-'), text: '\u0001'.repeat(10_000) };
+    await leo.get(path.replace('messages', 'notes'), { body: note });
+    // Three answers that leave some 30 KB of the 16 MB of a person, where the note does not fit: 60 KB.
+    const sizeOf = async () => (await (await leo.ask(path)).arrayBuffer()).byteLength;
+    const wanted = (16 * 1_048_576 - 30_000) / 3;
+    large(Math.floor((wanted - (await sizeOf())) / 6) - 50);
+    expect(Math.abs((await sizeOf()) - wanted)).toBeLessThan(5_000);
+    const wires: net.Socket[] = [];
+    // Some systems take a whole answer by themselves, and then it no longer waits: another one goes in its place.
+    const fill = async () => {
+      for (let last = 'answered'; last === 'answered' && wires.length < 12; last = await startOf(wires.at(-1)))
+        wires.push(await silent(`GET /api/${path} HTTP/1.1\r\nHost: panel\r\nCookie: ${ana.cookie}\r\n\r\n`));
+    };
+    // The answer says how the note is now, whole.
+    const late = () =>
+      ana.get(path.replace('messages', `notes/${note.id}`), { body: { text: 'Late', version: 9 } }).catch(() => 'cut');
+    await eventually(async () => {
+      await fill();
+      expect(await late()).toMatchObject({ status: 503, error: 'busy' });
+    });
+    expect((await leo.get('session')).user).toBe('leo');
+    wires.forEach((wire) => wire.destroy());
+    await eventually(async () => expect(await late()).toMatchObject({ status: 409, error: 'changedBefore' }));
+  }, 60_000);
+
+  it('one that breaks where nobody expected is cut alone, and the panel goes on for the others', async () => {
+    // Not even its refusal can be written: the server of Node.js fails for whoever brings this header.
+    const broken = `import { ServerResponse } from 'node:http';
+      const { writeHead } = ServerResponse.prototype;
+      ServerResponse.prototype.writeHead = function (...given) {
+        if (this.req.headers['x-broken']) throw new Error('nobody expected this');
+        return Reflect.apply(writeHead, this, given);
+      };`;
+    await start({ NODE_OPTIONS: `--import data:text/javascript,${encodeURIComponent(broken)}` });
+    const ask = (path: string) =>
+      fetch(`${panel.url}${path}`, {
+        headers: { cookie: ana.cookie, 'x-broken': 'yes' },
+        signal: AbortSignal.timeout(5_000),
+      });
+    // A file of the page, and a question: the first one fails outside of what the second one catches.
+    for (const path of ['/look.js', '/api/session']) {
+      expect(await failure(ask(path))).toBe('fetch failed');
+      expect((await leo.get('session')).user).toBe('leo');
+    }
+  });
 
   it('a user has ten pages: the oldest is told, and leaves its place', async () => {
     await start();
@@ -713,8 +826,7 @@ describe('who asks for too much of the web panel', () => {
   });
 });
 
-it('the document of the web panel has its routes and its errors, and no other', async () => {
-  const { readFileSync, readdirSync } = await import('node:fs');
+it('the document of the web panel has its routes and its errors, and no other', () => {
   const folder = 'tools/web-panel';
   const read = (file: string) => readFileSync(`${folder}/${file}`, 'utf8');
   const document = read('API.md');
@@ -723,7 +835,7 @@ it('the document of the web panel has its routes and its errors, and no other', 
     .map(read)
     .join('\n');
 
-  const inCode = [...read('panel.mjs').matchAll(/route\(\s*'(\w+)',\s*['`](\/api\/[^'`]+)['`]/g)];
+  const inCode = [...read('panel.mjs').matchAll(ROUTE)];
   const documented = [...document.matchAll(/^\|`(GET|POST|DELETE) (\/api\/[^`?]+)[^`]*`\|(anybody|team|owner)\|/gm)];
   const shape = (method: string, path: string) => `${method} ${path.replace(/:\w+|\$\{ID\}/g, '*')}`;
   expect(inCode.length).toBeGreaterThan(10);

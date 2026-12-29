@@ -1,3 +1,4 @@
+import { needsLoaded } from '@api/guards/readiness';
 import { PRODUCT } from '@config/product.config';
 import { JSONSchema7 } from 'json-schema';
 
@@ -51,6 +52,9 @@ const CHANNELS: Record<Channel, string> = {
   official: 'Instances of the official API only.',
 };
 
+const NOT_READY =
+  'With `nothingSent: true` and `Retry-After`, the instance is not ready yet and nothing was done: repeat it after those seconds.';
+
 const errorBody = (status: number, error: string, message: unknown[]) => ({ status, error, response: { message } });
 
 function errorAnswers(route: LiveRoute, { errors = {}, isUpload }: Description, fields?: JSONSchema7) {
@@ -66,12 +70,17 @@ function errorAnswers(route: LiveRoute, { errors = {}, isUpload }: Description, 
     common[500] = 'Something failed, here or in WhatsApp. `message` says what.';
   }
 
+  // A route can have its own 503, and this one is told apart by its mark.
+  const starting =
+    route.access && needsLoaded(route.path) && route.path.includes(':instanceName') ? NOT_READY : undefined;
+  const own503 = [errors[503], starting].filter(Boolean).join(' ');
+
   const examplesByStatus: Record<string, unknown> = {
     401: errorBody(401, 'Unauthorized', ['Unauthorized']),
     404: errorBody(404, 'Not Found', ['The "support" instance does not exist']),
   };
   return Object.fromEntries(
-    Object.entries({ ...common, ...errors })
+    Object.entries({ ...common, ...errors, ...(own503 && { 503: own503 }) })
       .filter(([, description]) => description)
       .map(([status, description]) => {
         const isCommon = status in examplesByStatus && !errors[Number(status)];

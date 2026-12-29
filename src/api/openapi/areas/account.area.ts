@@ -49,7 +49,7 @@ export const settingsArea: Area = {
       summary: 'Change the send limits',
       only: 'web',
       details:
-        'Replaces all the limits, so send the four of them. With `pace`, messages leave at a human pace: `{}` uses the default values, and leaving it out turns it off.',
+        'Replaces all the limits, so send the four of them. With `pace`, messages leave at a human pace: `{}` uses the default values, and leaving it out turns it off. With `stopNewChats`, nothing goes to people who have not written before while WhatsApp restricts the account or it has no new chats left; leaving it out turns it off.',
       unchecked: {
         perMinute: { type: 'integer', minimum: 1, maximum: 60, description: 'Messages per minute.' },
         perDay: { type: 'integer', minimum: 1, maximum: 2000, description: 'Messages in 24 hours.' },
@@ -74,11 +74,25 @@ export const settingsArea: Area = {
             ].map((name) => [name, { type: 'integer' }]),
           ),
         },
+        stopNewChats: {
+          type: 'boolean',
+          description:
+            'Refuse with 429 what goes to people who have not written before, while WhatsApp says that the account cannot write to them.',
+        },
       },
       required: ['perMinute', 'perDay', 'unknownPerDay', 'typingMs'],
       example: limits,
       returns: 'The limits that were saved.',
       errors: { 400: 'A limit is missing or out of its range.' },
+    },
+    'GET /settings/accountLimits/:instanceName': {
+      summary: 'Ask whether WhatsApp has limited the account',
+      only: 'web',
+      details:
+        'Whether WhatsApp has restricted the account, until when, and how many new chats it has left. What WhatsApp does not say is `unknown`, with the reason: **it never means that there is no limit**. WhatsApp is asked at most every six hours, or after one if there is a sign of a change, so calling it often gives the same answer. To know when it changes, use the event `ACCOUNT_LIMITS_UPDATE`. Not tested with the real WhatsApp.',
+      returns:
+        '`restriction` and `newChats`, each with its `status`. `left` is how many people who have not written to the account it can still write to, until `renewsAt`. `checkedAt` is when WhatsApp said it.',
+      errors: { 400: 'The instance is not one of WhatsApp Web.' },
     },
     'POST /settings/resumeSending/:instanceName': {
       summary: 'Send again after a warning from WhatsApp',

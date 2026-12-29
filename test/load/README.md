@@ -6,7 +6,7 @@ The gate runs these steps on a branch, in this order, and stops at the first red
 |---|---|
 | `prepare` | The dependencies install from the lock file. |
 | `types`, `lint`, `build` | `tsc --noEmit`, ESLint and `npm run build`, at the same time. |
-| `unit` | `npm test`. |
+| `unit` | `npm test`, with `/tmp` in memory: the tests do not depend on how busy the disk is. |
 | `integration` | `npm run test:integration` over that build, in four parts. Each part has its own Postgres and Redis, and none has internet. |
 | `image` | The production image starts from an empty database, with PostgreSQL and with MySQL, also without its `.env`, and can create a bot. |
 | `secrets` | gitleaks over the commits the branch adds, or, for the base branch itself, over the ones after `GATE_ROOT` (`origin/main`, if it says nothing). |

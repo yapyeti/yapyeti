@@ -41,6 +41,7 @@ Every route, with its fields and examples, is in `/docs` of your own server.
 **Messages**
 
 - [Send limits](send-limits.md): how much each account can send, and how to change it.
+- [When WhatsApp limits an account](account-limits.md): know if it is restricted, until when, and how many new chats are left.
 - [Webhook delivery](webhook-delivery.md): order, repeats, limits and the key that goes inside.
 - [History](history.md): the old messages, when you link the phone and later.
 - [Context of texts and catalog](message-context-and-catalog.md): quotes, mentions, ads and catalog errors.
@@ -49,7 +50,8 @@ Every route, with its fields and examples, is in `/docs` of your own server.
 **Groups, communities and channels**
 
 - [Communities](communities.md).
-- [Channels, albums, pinned messages, call links and join requests](channels.md).
+- [Requests to join a group](join-requests.md): know at once who asks, and admit or reject them, yourself or with rules.
+- [Channels, albums, pinned messages and call links](channels.md).
 - [Official channels](official-channels.md): Meta and EvoHub, and who has their token.
 
 **Calls**
@@ -59,3 +61,9 @@ Every route, with its fields and examples, is in `/docs` of your own server.
   [Vapi](voice/vapi.md), [Retell](voice/retell.md),
   [LiveKit](../tools/voip-livekit-bridge/README.md) or [your own connector](voice/connector-protocol.md). Vapi, Retell
   and the line of a SIP provider are **not verified with the real services**, nor is a part of the bridge of LiveKit.
+
+**Other programs**
+
+- [Log the conversations and calls in a CRM](crm.md): HubSpot, Twenty, or a signed notice for n8n, Make or your own program. **Not
+  tested with a real HubSpot account, nor the whole way from WhatsApp to a real Twenty**: only the part that writes in Twenty,
+  with an empty one on a server of our own, and not with its cloud.

@@ -136,6 +136,59 @@ describe('voice connectors through the API', () => {
     }
   });
 
+  it('lets the key of an instance change who can be called only once the global key allows it', async () => {
+    const [{ name, token }, other] = tenants;
+    const change = (body: unknown, key = token) => call(`voip/limits/${name}`, body, key);
+    const place = () => call(`voip/place/${name}`, { number: forbidden }, token);
+    const reasonOf = ({ body }: Awaited<ReturnType<typeof call>>) => String(body.response?.message);
+
+    // Not allowed yet, and it cannot allow itself, neither here nor in the settings.
+    const early = await change({ add: ['*'] });
+    expect(early.status).toBe(403);
+    expect(reasonOf(early)).toMatch(/^instanceCanChange: /);
+    expect((await change({ instanceCanChange: true })).status).toBe(400);
+    expect((await change(JSON.parse('{"__proto__":{"instanceCanChange":true}}'))).status).toBe(400);
+    const permission = { limits: { instanceCanChange: true } };
+    expect((await call(`voip/settings/${name}`, permission, token)).status).toBe(401);
+    expect((await call(`voip/settings/${name}`, permission)).body.settings.limits).toMatchObject({
+      instanceCanChange: true,
+      instanceMaxConcurrentCalls: 1,
+    });
+
+    // The key of another account does not reach it, nor does the permission of this one count there.
+    expect((await change({ add: ['*'] }, other.token)).status).toBe(401);
+    expect((await call(`voip/limits/${other.name}`, { add: ['*'] }, other.token)).status).toBe(403);
+
+    expect((await place()).status).toBe(403);
+    expect((await change({ add: ['*'] })).status).toBe(200);
+    const placed = await place();
+    expect(placed.status).toBe(201);
+    expect((await call(`voip/hangup/${name}`, { callId: placed.body.callId }, token)).status).toBe(200);
+    const back = await change({ remove: ['*'] });
+    expect(back.body.settings.limits.allowedDestinations).toEqual([allowed]);
+    expect((await place()).status).toBe(403);
+
+    const tooMany = await change({ maxConcurrentCalls: 2 });
+    expect(tooMany.status).toBe(403);
+    expect(reasonOf(tooMany)).toMatch(/^maxConcurrentCalls: /);
+    expect((await change({ maxCallsPerDay: 1_000 })).status).toBe(400);
+
+    const db = databaseClient(DATABASE_URI);
+    await db.connect();
+    const { rows } = await db.query(
+      'SELECT v.* FROM "VoipSetting" v JOIN "Instance" i ON i.id = v."instanceId" WHERE i.name = $1',
+      [name],
+    );
+    await db.end();
+    expect(rows[0].limitsPermission).toEqual({ instanceCanChange: true, instanceMaxConcurrentCalls: 1 });
+    expect(rows[0].limits).toEqual({ allowedDestinations: [allowed] });
+
+    expect((await call(`voip/settings/${name}`, { limits: { instanceCanChange: false } })).status).toBe(200);
+    expect((await change({ add: ['*'] })).status).toBe(403);
+    expect(apiLog).toContain('allowedDestinations with *');
+    expect(apiLog).not.toContain(forbidden);
+  });
+
   it('refuses a connector on the internal network that the operator did not allow', async () => {
     const internal = { connector: { url: 'wss://localhost:9000/' } };
     const refused = await call(`voip/settings/${tenants[0].name}`, internal, tenants[0].token);

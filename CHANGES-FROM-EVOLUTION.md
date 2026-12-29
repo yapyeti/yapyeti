@@ -3,7 +3,7 @@
 YapYeti is based on Evolution API 2.4.0, by Evolution Foundation. Section 4(b) of the Apache License 2.0 asks for a
 notice in each file that was modified.
 
-- 193 modified files have the notice in their first lines.
+- 194 modified files have the notice in their first lines.
 - The files below were modified too, and do not admit a comment or are better without one.
 - A file that is in neither of the two is new, or is as it was. The migrations of the database that came from
   Evolution API are as they were.

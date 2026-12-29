@@ -151,6 +151,9 @@ export const voipConnectorSchema: JSONSchema7 = {
   additionalProperties: false,
 };
 
+const DESTINATION = '^([*]|[1-9][0-9]{0,13}[*]|[1-9][0-9]{4,14})$';
+const concurrentCalls: JSONSchema7 = { type: 'integer', minimum: 1, maximum: 100 };
+
 export const voipLimitsSchema: JSONSchema7 = {
   $id: v4(),
   type: 'object',
@@ -161,11 +164,11 @@ export const voipLimitsSchema: JSONSchema7 = {
       maxItems: 1_000,
       items: {
         type: 'string',
-        pattern: '^([*]|[1-9][0-9]{0,13}[*]|[1-9][0-9]{4,14})$',
+        pattern: DESTINATION,
         description: 'limits.allowedDestinations takes full numbers (15550100000), prefixes (1555*) or "*" for anyone',
       },
     },
-    maxConcurrentCalls: { type: 'integer', minimum: 1, maximum: 100 },
+    maxConcurrentCalls: concurrentCalls,
     maxCallsPerDay: { type: 'integer', minimum: 0, maximum: 10_000 },
     maxAnswersPerDay: { type: 'integer', minimum: 0, maximum: 10_000 },
     maxAnswersPerCaller: { type: 'integer', minimum: 0, maximum: 10_000 },
@@ -173,7 +176,30 @@ export const voipLimitsSchema: JSONSchema7 = {
     transferDestinations: { type: 'array', uniqueItems: true, maxItems: 50, items: transferTarget },
     maxTransfersPerDay: { type: 'integer', minimum: 0, maximum: 10_000 },
     maxTransfersPerCaller: { type: 'integer', minimum: 0, maximum: 10_000 },
+    instanceCanChange: { type: 'boolean' },
+    instanceMaxConcurrentCalls: concurrentCalls,
   },
+  additionalProperties: false,
+};
+
+const destinations: JSONSchema7 = {
+  type: 'array',
+  uniqueItems: true,
+  minItems: 1,
+  maxItems: 100,
+  items: {
+    type: 'string',
+    pattern: DESTINATION,
+    description: 'add and remove take full numbers (15550100000), prefixes (1555*) or "*" for anyone',
+  },
+};
+
+/** The rest of the limits is not here: the key of an instance never reaches it. */
+export const voipLimitsChangeSchema: JSONSchema7 = {
+  $id: v4(),
+  type: 'object',
+  properties: { add: destinations, remove: destinations, maxConcurrentCalls: concurrentCalls },
+  minProperties: 1,
   additionalProperties: false,
 };
 

@@ -402,6 +402,7 @@
     --x: 50cqw;
     --y: 45.5cqh;
     --z: 1.95;
+    --over: 420; /* the whole lamp: here it is as wide as the header, and the logo cannot be read on it */
   }
 
   :is([data-shot='talk'], [data-shot='muted']) .set {

@@ -1,0 +1,25 @@
+# The CRM connector of one instance: `docker compose up -d --build`. Settings: .env (see .env.example).
+name: yapyeti-crm
+
+services:
+  connector:
+    build:
+      context: .
+      additional_contexts:
+        yapyeti-sdk: ../../sdk/typescript
+    restart: unless-stopped
+    init: true
+    stop_grace_period: 30s # to end what it is writing in the CRM
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
+    mem_limit: 256m
+    env_file: ${SETTINGS:-.env} # another file for another instance
+    volumes:
+      # What it has already logged. Without it, everything since LOG_SINCE is logged again.
+      - memory:/data
+    logging:
+      options: { max-size: 10m, max-file: '3' }
+
+volumes:
+  memory:

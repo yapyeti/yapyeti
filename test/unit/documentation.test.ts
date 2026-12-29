@@ -142,6 +142,8 @@ describe('the variables and events of the guides', () => {
     const files = ['docker-compose.yaml', ...inTools.filter((file) => /compose.*\.ya?ml$/.test(file))].map(read);
     const names = programs.flatMap((content) => [
       ...all(content, /\benv\??\.([A-Z][A-Z0-9_]+)/g),
+      // As the connector of the CRM reads them: `settings.flag('LOG_TEXT', true)`.
+      ...all(content, /\bsettings\.\w+\('([A-Z][A-Z0-9_]+)'/g),
       ...all(content, /const \{([^}]*)\} = process\.env/g).flatMap((list) => list.match(/[A-Z][A-Z0-9_]+/g) ?? []),
     ]);
     const known = new Set([...names, ...files.flatMap((content) => all(content, /\$\{([A-Z][A-Z0-9_]+)/g))]);

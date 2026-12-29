@@ -67,10 +67,11 @@ export const clock = {
 export class SendRefusedError extends Error {
   public readonly status = 429;
   public readonly error = 'Too Many Requests';
-  public readonly retryAfter: number;
-  constructor(message: string, waitMs: number) {
+  public readonly retryAfter?: number;
+  /** Without `waitMs`, nobody knows when it can be sent. */
+  constructor(message: string, waitMs?: number) {
     super(message);
-    this.retryAfter = Math.max(1, Math.ceil(waitMs / 1000));
+    if (waitMs !== undefined) this.retryAfter = Math.max(1, Math.ceil(waitMs / 1000));
   }
 }
 

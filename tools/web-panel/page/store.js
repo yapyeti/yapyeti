@@ -8,8 +8,8 @@ const chosen = () => {
 
 /** What is of a person, and goes away when another one signs in. */
 const ofSomebody = () => ({
-  view: 'inbox', // inbox, connection or about
-  pane: 'list', // in a phone, what is seen of the inbox: list or chat
+  view: 'inbox', // inbox, connection, allowed (the settings of the calls), labels or about
+  pane: 'list', // in a phone, what is seen of the inbox: list, chat or card
   openId: null,
 
   chats: new Map(),
@@ -19,6 +19,21 @@ const ofSomebody = () => ({
   moreChats: null, // loading, or the code of what went wrong
   /** `{ id, chat, messages, next, isLoaded, problem, older, readingFrom, hasFresh }` */
   conversation: null,
+  /** What the team wrote of who is in the open chat: `{ id, notes, next, isDoubtful, isLoaded, problem, older }` */
+  card: null,
+
+  /** The ones that there are, by name, or nothing until they come. */
+  labels: null,
+  /** The one that is being made, renamed or deleted: `{ id, name, version, isDeleting, isSaving, problem }` */
+  labelEdit: null,
+  isChoosingLabel: false,
+  /** What the service found among all the chats, with a label or a query: `{ chats, next, isLoaded, problem, more }` */
+  found: null,
+
+  /** The new note that is being written, by chat: `{ text, id, isSaving, problem }`. Its `id` is of when it was sent. */
+  newNotes: new Map(),
+  /** By note, what is being done with it: `{ kind, chatId, version, before, text, at, isGone, isSaving, problem }` */
+  edits: new Map(),
 
   /** By id, of every chat. With `isLocal`, the service does not know it. */
   sends: new Map(),
@@ -33,8 +48,18 @@ const ofSomebody = () => ({
   /** Whether it has been asked if what was written can go away. */
   isAskedToLeave: false,
 
+  /** The phone inside the panel, as the service says: `{ line, rings }`. Nothing if the panel has none. */
+  phone: null,
+  /** The call of this page: `{ own, direction, id, chat, number, state, since, isMuted, reason }`. Of a ring, only `ring`. */
+  call: null,
+  /** Why the microphone did not open the last time, as the phone names it. */
+  microphone: null,
+  /** By who called, the calls that nobody answered while the page was open: `{ chat, number, times, at }` */
+  missed: new Map(),
+
   filter: 'all', // all, unread or unsent
   query: '',
+  label: null,
   problem: null,
 });
 

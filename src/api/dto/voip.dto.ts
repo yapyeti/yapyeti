@@ -75,5 +75,13 @@ export class VoipSettingsDto {
     transferDestinations?: { type: 'whatsapp' | 'phone'; number: string }[];
     maxTransfersPerDay?: number;
     maxTransfersPerCaller?: number;
+    instanceCanChange?: boolean;
+    instanceMaxConcurrentCalls?: number;
   };
+}
+
+export class VoipLimitsDto {
+  add?: string[];
+  remove?: string[];
+  maxConcurrentCalls?: number;
 }

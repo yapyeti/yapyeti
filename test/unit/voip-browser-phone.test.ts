@@ -203,6 +203,16 @@ describe('the calls of the browser phone', () => {
     expect(page.last('call')).toMatchObject({ state: 'ended', reason: 'connector' });
   });
 
+  it.each([
+    ['offline', 'the instance is not ready yet', [{ nothingSent: true }]],
+    ['connector', 'the connector does not answer', []],
+  ])('says %s when %s', async (reason, _, marks) => {
+    api.answers.place = { status: 503, body: { status: 503, response: { message: ['Repeat it', ...marks] } } };
+    const page = await openPage();
+    page.ask({ type: 'dial', number: NUMBER });
+    await eventually(() => expect(page.last('call')).toMatchObject({ state: 'ended', reason }));
+  });
+
   it('a call that YapYeti opened and then refused does not stay open', async () => {
     const page = await openPage();
     api.delayMs = 200;

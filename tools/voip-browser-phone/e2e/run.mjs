@@ -19,7 +19,9 @@ import { chromium } from 'playwright-core';
 
 import { tone, wav } from '../../voip-asterisk-connector/e2e/tones.mjs';
 import { userLine } from '../users.mjs';
+import { walkLogo } from './logo.mjs';
 import { measure } from './measure.mjs';
+import { checkRing, checkTexts } from './scale.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO = join(HERE, '../../..');
@@ -220,6 +222,7 @@ async function picture(page, name, { isStill } = {}) {
       });
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
     assert.ok(overflow <= 0, `${name} is ${overflow} px wider than the screen (${size})`);
+    await checkTexts(page, `${name}, ${size}`);
     await page.screenshot({ path: join(OUT, `${name}-${size}.png`) });
   }
 }
@@ -322,6 +325,15 @@ try {
     ana.problems = []; // the 401, which the browser writes by itself
     await signIn(ana, 'ana', PASSWORD);
     await ana.locator('#logout').waitFor();
+  });
+
+  await check('the logo is read over each picture, by day and by night', async () => {
+    const page = await openPage();
+    await page.locator('#login').waitFor();
+    const measured = await walkLogo(page, { out: OUT });
+    assert.deepEqual(page.problems, []);
+    await page.context().close();
+    return measured;
   });
 
   await check('says that the instance has no connector, and does not let call', async () => {
@@ -506,6 +518,7 @@ try {
     });
     assert.ok(isSeen, 'the photo is not seen');
     await picture(leo, '14-incoming');
+    await checkRing(leo);
     await picture(ana, '14-incoming-english', { isStill: true });
     await sleep(7_000);
     assert.ok(await ana.locator('#ring').isVisible());

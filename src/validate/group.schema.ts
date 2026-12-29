@@ -224,5 +224,55 @@ export const groupJoinRequestsSchema = schema({
   action: oneOf('approve', 'reject'),
   participants: people(),
 });
+const joinRule: JSONSchema7 = {
+  type: 'object',
+  properties: {
+    groupJid: groupId('groupJid'),
+    phones: {
+      type: 'array',
+      minItems: 1,
+      maxItems: 5000,
+      items: {
+        type: 'string',
+        pattern: '^[1-9]\\d{6,14}$',
+        description: 'Each of "phones" must be a phone number with country code, digits only',
+      },
+    },
+    phonePrefixes: {
+      type: 'array',
+      minItems: 1,
+      maxItems: 50,
+      items: {
+        type: 'string',
+        pattern: '^[1-9]\\d{0,6}$',
+        description: 'Each of "phonePrefixes" must be how the phones begin, with country code, digits only: "34"',
+      },
+    },
+  },
+  required: ['groupJid'],
+  // The group and at least one more: with the group alone, it would accept everybody.
+  minProperties: 2,
+  additionalProperties: false,
+  description: 'Each rule needs "groupJid" and "phones", "phonePrefixes" or both, and nothing else',
+};
+
+/** A name written wrong would leave a rule out in silence, so no other is taken. */
+export const groupJoinRulesSchema: JSONSchema7 = {
+  $id: v4(),
+  type: 'object',
+  properties: {
+    enabled: { type: 'boolean' },
+    perDay: { type: 'integer', minimum: 1, maximum: 100, description: '"perDay" must be from 1 to 100' },
+    secondsBetween: {
+      type: 'integer',
+      minimum: 5,
+      maximum: 3600,
+      description: '"secondsBetween" must be from 5 to 3600',
+    },
+    rules: { type: 'array', maxItems: 100, items: joinRule },
+  },
+  minProperties: 1,
+  additionalProperties: false,
+};
 export const groupJoinApprovalSchema = schema({ groupJid: groupId('groupJid'), mode: oneOf('on', 'off') });
 export const groupRequestsJidSchema = schema({ groupJid: groupId('groupJid') });

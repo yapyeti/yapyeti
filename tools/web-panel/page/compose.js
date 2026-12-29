@@ -2,8 +2,9 @@
 import { at, h, paint } from './dom.js';
 import { showEnd } from './conversation.js';
 import { send } from './sending.js';
-import { canSend, isOwner, lineName, state, t } from './store.js';
+import { isOwner, lineName, state, t } from './store.js';
 import { LOCALES } from './texts.js';
+import { problemText } from './words.js';
 
 const MOST = 10_000;
 
@@ -46,16 +47,20 @@ function submit(event) {
   event.preventDefault();
   const text = field.value.trim();
   field.focus();
-  if (!text || !canSend() || text.length > MOST || !state.conversation) return;
+  if (!text || reason().length || text.length > MOST || !state.conversation) return;
   state.drafts.delete(state.openId);
   void send(state.openId, text);
   paintCompose();
   showEnd();
 }
 
+/** Somebody who called and never wrote, or whose messages are gone. They have a card, and the panel starts no chats. */
+const isWithoutChat = ({ isLoaded, chat, messages, next }) => isLoaded && !chat.last && !messages.size && !next;
+
 /** Why nothing can be sent now. The ones that take long can put the line in the place of the field. */
 function reason() {
   const texts = t().chat;
+  if (state.conversation && isWithoutChat(state.conversation)) return [problemText('notStarted'), true];
   const line = lineName();
   if (line === 'connecting') return [texts.connecting, false];
   if (line === 'disconnected') return [isOwner() ? texts.blocked : texts.blockedTeam, true];

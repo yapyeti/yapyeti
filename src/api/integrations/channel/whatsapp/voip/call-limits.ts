@@ -23,6 +23,20 @@ export interface CallLimits {
   maxTransfersPerDay: number;
   /** Of those, the ones of calls with the same person. */
   maxTransfersPerCaller: number;
+  /** Whether the key of the instance can change `allowedDestinations` and `maxConcurrentCalls`, and nothing else. */
+  instanceCanChange: boolean;
+  /** The most that it can set `maxConcurrentCalls` to. */
+  instanceMaxConcurrentCalls: number;
+}
+
+/** Kept apart from the limits: the version before refuses the limits with a field that it does not know. */
+export type LimitsPermission = Pick<CallLimits, 'instanceCanChange' | 'instanceMaxConcurrentCalls'>;
+
+/** What the key of an instance can ask for, if it may. */
+export interface LimitsChange {
+  add?: string[];
+  remove?: string[];
+  maxConcurrentCalls?: number;
 }
 
 /** Transfers that can be asked for in one call, also those that are refused. */
@@ -38,6 +52,8 @@ export const DEFAULT_LIMITS: CallLimits = {
   transferDestinations: [],
   maxTransfersPerDay: 20,
   maxTransfersPerCaller: 3,
+  instanceCanChange: false,
+  instanceMaxConcurrentCalls: 1,
 };
 
 const DAY_MS = 24 * 3_600_000;
@@ -68,6 +84,31 @@ export function isAllowedDestination(number: string, allowed: string[]): boolean
     // Some countries have numbers that WhatsApp writes in another way, and the jid of the call has that one.
     return entry === number || createJid(entry) === `${number}@s.whatsapp.net`;
   });
+}
+
+/** For the log, which has no numbers: at most a third of its digits, and never more than four. */
+export function hiddenEntry(entry: string): string {
+  const digits = entry.replace('*', '');
+  const shown = Math.min(4, Math.floor(digits.length / 3));
+  return entry.endsWith('*') ? `${digits.slice(0, shown)}${digits && '…'}*` : `…${digits.slice(-shown)}`;
+}
+
+/** What changed from one to the other, without the numbers. Nothing if they are the same. */
+export function limitsChanged(before: CallLimits, now: CallLimits): string[] {
+  const added = now.allowedDestinations.filter((entry) => !before.allowedDestinations.includes(entry));
+  const removed = before.allowedDestinations.filter((entry) => !now.allowedDestinations.includes(entry));
+  const list = (name: string, entries: string[]) => {
+    const more = entries.length > 10 ? `, and ${entries.length - 10} more` : '';
+    return entries.length
+      ? [`allowedDestinations ${name} ${entries.slice(0, 10).map(hiddenEntry).join(', ')}${more}`]
+      : [];
+  };
+  const others = (Object.keys(DEFAULT_LIMITS) as (keyof CallLimits)[])
+    .filter((name) => name !== 'allowedDestinations')
+    .filter((name) => JSON.stringify(before[name]) !== JSON.stringify(now[name]))
+    // Who a call can be transferred to are numbers too.
+    .map((name) => (name === 'transferDestinations' ? name : `${name} from ${before[name]} to ${now[name]}`));
+  return [...list('with', added), ...list('without', removed), ...others];
 }
 
 /** Whether both are the same number. WhatsApp writes those of some countries in two ways; a phone is dialled as it is. */

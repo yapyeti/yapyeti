@@ -473,6 +473,20 @@ describe('the log of what is sent', () => {
     expect(logged().map(({ outcome }) => outcome)).toEqual(['trying', 'unknown']);
   });
 
+  it('counts once what YapYeti refused while it was starting, and was repeated', async () => {
+    const ai = await sending({ YAPYETI_MAX_PER_HOUR: '1' });
+    const message = ['The "support" instance is not connected yet, and nothing was done', { nothingSent: true }];
+    yapyeti.state.refusal = { status: 503, body: { response: { message } }, headers: { 'retry-after': '0' } };
+    yapyeti.state.onArrival = () => {
+      if (yapyeti.sent().length === 2) yapyeti.state.refusal = undefined;
+    };
+    expect(await ai.call('send_text', { number: OWNER, text: 'Hello' })).toMatchObject({ isError: false });
+
+    expect(yapyeti.sent()).toHaveLength(2);
+    expect(yapyeti.state.messages).toHaveLength(1);
+    expect(logged().map(({ outcome }) => outcome)).toEqual(['trying', 'done']);
+  });
+
   it('of a call, says that it can ring twice, and not to look at the chat', async () => {
     const ai = await connect({ ...env, YAPYETI_CALL_TO: OWNER });
     yapyeti.state.refusal = { status: 503, body: { response: { message: ['The connector is not connected'] } } };

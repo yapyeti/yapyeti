@@ -91,7 +91,7 @@ const chatwootService = new ChatwootService(waMonitor, configService, prismaRepo
 export const chatwootController = new ChatwootController(chatwootService, configService);
 
 const settingsService = new SettingsService(waMonitor);
-export const settingsController = new SettingsController(settingsService);
+export const settingsController = new SettingsController(settingsService, waMonitor);
 
 export const instanceController = new InstanceController(
   waMonitor,

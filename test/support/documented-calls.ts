@@ -19,6 +19,7 @@ const community = '120363000000000001@g.us';
 const group = '120363000000000002@g.us';
 const channel = '120363000000000003@newsletter';
 const person = '15550100001@s.whatsapp.net';
+const personLid = '100000000000002@lid';
 const invite = 'AbCdEfGhIjKlMnOpQrStUv';
 export const pixel = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
 /** The account of the simulated WhatsApp. */
@@ -49,11 +50,22 @@ const read = '"request":"interactive"';
 const inviteLink: [string, Node] = ['"tag":"invite"', iq({ tag: 'invite', attrs: { code: invite } })];
 const requests = iq({
   tag: 'membership_approval_requests',
-  content: [{ tag: 'membership_approval_request', attrs: { jid: person, request_method: 'InviteLink' } }],
+  content: [
+    {
+      tag: 'membership_approval_request',
+      attrs: { jid: personLid, phone_number: person, request_method: 'invite_link', request_time: '1700000000' },
+    },
+  ],
 });
+/** One gets in and the other does not: both are answered with 201, and the example shows it. */
 const requestsDone = iq({
   tag: 'membership_requests_action',
-  content: [{ tag: 'approve', content: [participant(person)] }],
+  content: [
+    {
+      tag: 'approve',
+      content: [participant(personLid), { tag: 'participant', attrs: { jid: '15550100002@s.whatsapp.net', error: '500' } }],
+    },
+  ],
 });
 const added = iq({ tag: 'add', content: [participant(person)] });
 const owned = { xwa2_newsletter: { id: channel, thread_metadata: { name: { text: 'Offers' } }, viewer_metadata: { role: 'OWNER' } } };
@@ -65,6 +77,10 @@ const privacy = iq({
     attrs: { name, value: 'all' },
   })),
 });
+/** Until the year 2100: a limit that has ended is not told. */
+const farAway = '4102444800';
+const restriction = { is_active: true, time_enforcement_ends: farAway, enforcement_type: 'DEFAULT' };
+const newChats = { total_quota: 30, used_quota: 12, cycle_end_timestamp: farAway, capping_status: 'NONE' };
 const post: Node = {
   tag: 'message',
   attrs: { id: '3EB0C5A277F7F9B6C599', server_id: '101', t: '1700000000', type: 'text' },
@@ -118,6 +134,12 @@ const scripts: Record<string, Script> = {
   'POST /chat/findStatusMessage/:instanceName': {
     data: (sent) => ({ where: { id: sent['POST /message/sendLocation/:instanceName'] } }),
   },
+  'GET /settings/accountLimits/:instanceName': {
+    whatsapp: [
+      ['23983697327930364', graphql({ xwa2_fetch_account_reachout_timelock: restriction })],
+      ['27910975521856601', graphql({ xwa2_message_capping_info: newChats })],
+    ],
+  },
   'POST /chatwoot/set/:instanceName': { data: { autoCreate: false } },
   'POST /message/sendMedia/:instanceName': { data: { media: pixel, fileName: 'photo.png' } },
   'POST /message/sendSticker/:instanceName': { data: { sticker: pixel } },
@@ -157,6 +179,8 @@ const scripts: Record<string, Script> = {
   'POST /group/revokeInviteCode/:instanceName': { whatsapp: [inviteLink] },
   'POST /group/updateParticipant/:instanceName': { whatsapp: [['"tag":"add"', added]] },
   'GET /group/joinRequests/:instanceName': { whatsapp: [['membership_approval_requests', requests]] },
+  'GET /group/joinRules/:instanceName': {},
+  'POST /group/joinRules/:instanceName': {},
   'POST /group/updateJoinRequests/:instanceName': { whatsapp: [['membership_requests_action', requestsDone]] },
 
   'GET /community/find/:instanceName': { whatsapp: [[read, iq(communityInfo)]] },

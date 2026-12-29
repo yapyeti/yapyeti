@@ -1,4 +1,4 @@
-import { YapYetiApiError } from './errors.js';
+import { YapYetiApiError, type YapYetiError } from './errors.js';
 
 export class TooLarge extends Error {}
 
@@ -43,6 +43,17 @@ function reasonsOf(items: unknown[]): string[] {
     .flatMap((item) => (typeof item === 'string' ? item : [(item as Item)?.reason, (item as Item)?.message]))
     .filter((text) => typeof text === 'string');
 }
+
+/**
+ * The server was starting, and refused it before doing anything. A proxy can answer 503 too, and WhatsApp can fail with
+ * another one: only this one has both the mark and the time to wait.
+ */
+export const wasNotReady = (error: YapYetiError) =>
+  error instanceof YapYetiApiError &&
+  error.status === 503 &&
+  error.retryAfter !== undefined &&
+  !error.outcomeUnknown &&
+  itemsOf(error.body).some((item) => (item as Item)?.nothingSent === true);
 
 const MAX_TEXT = 500;
 

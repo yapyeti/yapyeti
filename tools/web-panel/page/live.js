@@ -5,7 +5,23 @@ import { askJson } from './api.js';
 const SILENCE_MS = 40_000;
 const WATCH_MS = 5_000;
 const WAITS_S = [3, 6, 12, 30];
-const TYPES = ['status', 'ready', 'message', 'chat', 'joined', 'send', 'reload', 'beat', 'replaced', 'signedOut'];
+const TYPES = [
+  'status',
+  'ready',
+  'message',
+  'chat',
+  'joined',
+  'send',
+  'note',
+  'labels',
+  'forgotten',
+  'phone',
+  'ringEnd',
+  'reload',
+  'beat',
+  'replaced',
+  'signedOut',
+];
 
 let events;
 let handlers;

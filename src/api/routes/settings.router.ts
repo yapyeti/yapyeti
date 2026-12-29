@@ -52,6 +52,16 @@ export class SettingsRouter extends RouterBroker {
           }),
         );
       })
+      .get(this.routerPath('accountLimits'), ...guards, async (req, res) => {
+        const response = await this.dataValidate<InstanceDto>({
+          request: req,
+          schema: null,
+          ClassRef: InstanceDto,
+          execute: (instance) => settingsController.accountLimits(instance),
+        });
+
+        res.status(HttpStatus.OK).json(response);
+      })
       .post(this.routerPath('resumeSending'), ...guards, async (req, res) => {
         res.json(
           await prismaRepository.instance.update({

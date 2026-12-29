@@ -2,8 +2,9 @@
 import { askJson, post, whenSignedOut } from './api.js';
 import { apply, loadAll } from './load.js';
 import { hangUp, listen, listenAgain } from './live.js';
+import { dropCall, forgetRings, hearPhone } from './phone.js';
 import { startAgain } from './routes.js';
-import { isMine, keepNames } from './changes.js';
+import { isMine, isWritten, keepNames } from './changes.js';
 import { byKey, hush } from './dom.js';
 import { forget, state, update, updateSoon } from './store.js';
 
@@ -53,6 +54,7 @@ export async function signIn(user, password) {
 }
 
 function enter({ user, role }) {
+  dropCall();
   if (state.lastUser && state.lastUser !== user) {
     forget();
     startAgain();
@@ -67,7 +69,13 @@ let isLeaving = false;
 
 /** What the person wrote and did not send goes away with them, so that is asked first. */
 export function askToLeave() {
-  const isLost = state.drafts.size || state.lost.length || [...state.sends.values()].some(({ isLocal }) => isLocal);
+  const { drafts, newNotes, edits, lost, sends } = state;
+  const isLost =
+    drafts.size ||
+    newNotes.size ||
+    lost.length ||
+    [...edits.values()].some(isWritten) ||
+    [...sends.values()].some(({ isLocal }) => isLocal);
   if (!isLost) return void signOut();
   state.isAskedToLeave = true;
   update('notices');
@@ -96,15 +104,30 @@ export async function signOut() {
 function leave() {
   if (!state.session) return;
   hangUp();
+  dropCall();
   hush();
   keepNames();
   // The service forgets them if it starts again. If it did not, it says how they are.
   const own = [...state.sends].filter(([, send]) => send.state !== 'sent' && isMine(send));
-  const { drafts, lost, openId, view, pane, names, again } = state;
+  const { drafts, newNotes, edits, lost, openId, view, pane, names, again, missed } = state;
   forget();
   Object.assign(state, { session: null, loginNote: 'expired', isMenuOpen: false, about: null });
-  Object.assign(state, { drafts, lost, openId, view, pane, names, sends: new Map(own), again });
-  if (openId) state.conversation = { id: openId, messages: new Map(), next: null, isLoaded: false, problem: null };
+  Object.assign(state, {
+    drafts,
+    newNotes,
+    edits,
+    lost,
+    openId,
+    view,
+    pane,
+    names,
+    sends: new Map(own),
+    again,
+    missed,
+  });
+  if (!openId) return;
+  state.conversation = { id: openId, messages: new Map(), next: null, isLoaded: false, problem: null };
+  state.card = { id: openId, notes: new Map(), next: null, isLoaded: false, problem: null };
 }
 
 export function signedOut() {
@@ -120,7 +143,8 @@ whenSignedOut(signedOut);
 function onLine(name) {
   if (state.line === name) return;
   state.line = name;
-  updateSoon('crown', 'notices', 'log', 'compose', 'page');
+  if (name === 'cut' || name === 'replaced') forgetRings();
+  updateSoon('crown', 'notices', 'head', 'log', 'compose', 'call', 'card', 'page');
 }
 
 /** After a cut, the session of the browser can be the one of another person. */
@@ -135,9 +159,10 @@ function onEvent(type, data) {
   if (type === 'reload') return void loadAll();
   if (type === 'signedOut') return signedOut();
   if (type === 'replaced') return onLine('replaced');
+  if (type === 'phone' || type === 'ringEnd') return hearPhone(type, data);
   if (type !== 'status') return apply(type, data);
   state.status = data;
-  updateSoon('crown', 'notices', 'log', 'compose', 'empty', 'page');
+  updateSoon('crown', 'notices', 'head', 'log', 'compose', 'card', 'empty', 'page');
 }
 
 export function useHere() {

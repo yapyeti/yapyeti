@@ -71,6 +71,18 @@ export class GroupJoinRequestsDto extends GroupJid {
   participants: string[];
 }
 
+export class GroupJoinRuleDto extends GroupJid {
+  phones?: string[];
+  phonePrefixes?: string[];
+}
+
+export class GroupJoinRulesDto {
+  enabled?: boolean;
+  perDay?: number;
+  secondsBetween?: number;
+  rules?: GroupJoinRuleDto[];
+}
+
 export class GroupJoinApprovalDto extends GroupJid {
   mode: 'on' | 'off';
 }

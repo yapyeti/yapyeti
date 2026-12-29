@@ -4,6 +4,7 @@ import {
   voipAcceptSchema,
   voipCallIdSchema,
   voipHistorySchema,
+  voipLimitsChangeSchema,
   voipPlaceSchema,
   voipPlaySchema,
   voipRecordingSchema,
@@ -59,7 +60,7 @@ export const voipArea: Area = {
       status: 201,
       returns: 'The call that started. Its `callId` names it in the other routes.',
       errors: {
-        403: 'The number is not in `allowedDestinations`. Nobody is until you add them in `POST /voip/settings/{instanceName}`.',
+        403: 'The number is not in `allowedDestinations`. Nobody is until you add them in `POST /voip/settings/{instanceName}` with the global key, or in `POST /voip/limits/{instanceName}`.',
         429: 'A call limit is full. The message starts with its name.',
         503: 'The voice connector did not answer. The call was not placed.',
       },
@@ -149,11 +150,23 @@ export const voipArea: Area = {
     'POST /voip/settings/:instanceName': {
       summary: 'Change the voice settings',
       details:
-        'Only changes the fields you send. `limits` can only be changed with the global key: `{ "limits": { "allowedDestinations": ["1555*"] } }` lets the instance call the numbers that begin with 1555. Recording keeps the voices of people: check that you may do it.',
+        'Only changes the fields you send. `limits` can only be changed with the global key: `{ "limits": { "allowedDestinations": ["1555*"] } }` lets the instance call the numbers that begin with 1555. With `{ "limits": { "instanceCanChange": true } }`, the key of the instance can then change who can be called and how many calls there are at the same time, in `POST /voip/limits/{instanceName}`. Recording keeps the voices of people: check that you may do it.',
       schema: voipSettingsSchema,
       example: { autoAnswer: true, autoAnswerMode: 'list', autoAnswerNumbers: [examples.phone], record: false },
       returns: 'The settings as they are now, and the calls. The audio and the token are never shown.',
       errors: { 401: 'The key is missing or wrong, or `limits` was sent with the key of an instance.' },
+    },
+    'POST /voip/limits/:instanceName': {
+      summary: 'Change who can be called, with the key of the instance',
+      details:
+        'Only if the global key allowed it, with `limits.instanceCanChange` in `POST /voip/settings/{instanceName}`. `add` and `remove` change `allowedDestinations` one by one, and leave the rest of the list as it is. **`{ "add": ["*"] }` lets the instance call anyone**, and `{ "remove": ["*"] }` goes back to the list, which is kept meanwhile. `maxConcurrentCalls` cannot go over `instanceMaxConcurrentCalls`. The change counts from the next call.',
+      schema: voipLimitsChangeSchema,
+      example: { add: [examples.phone] },
+      returns: 'The settings as they are now, and the calls.',
+      errors: {
+        400: 'The data is not valid, the list has no room for more, or voice calls are off on this server.',
+        403: 'The global key has not allowed it, or `maxConcurrentCalls` goes over what it allows. The message starts with the name of the limit.',
+      },
     },
   },
 };

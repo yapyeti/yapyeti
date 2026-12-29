@@ -1,5 +1,5 @@
 import { CallLinkDto } from '@api/dto/call.dto';
-import { GroupJoinApprovalDto, GroupJoinRequestsDto } from '@api/dto/group.dto';
+import { GroupJoinApprovalDto } from '@api/dto/group.dto';
 import { PinMessageDto, SendAlbumDto } from '@api/dto/sendMessage.dto';
 import { BadRequestException } from '@exceptions';
 import { Boom } from '@hapi/boom';
@@ -14,7 +14,7 @@ const PIN_SECONDS = { '24h': 86_400, '7d': 604_800, '30d': 2_592_000 } as const;
 
 const noAnswer = () => new Boom('WhatsApp did not answer in time', { statusCode: 408 });
 
-/** Pinned messages, albums, call links and requests to join a group. */
+/** Pinned messages, albums, call links and whether a group asks for approval. */
 export class ExtrasService extends WhatsAppFeature {
   public pinMessage({ key, action, duration = '7d' }: PinMessageDto) {
     if (isJidGroup(key.remoteJid) && !key.fromMe && !key.participant) {
@@ -76,18 +76,6 @@ export class ExtrasService extends WhatsAppFeature {
       if (!token) throw new Boom('WhatsApp returned no call link', { statusCode: 502 });
       return { token, url: `${CALL_AUDIO_PREFIX}${token}` };
     });
-  }
-
-  public groupJoinRequests(groupJid: string) {
-    return this.run('Error fetching join requests', async (client) => ({
-      requests: await client.groupRequestParticipantsList(groupJid),
-    }));
-  }
-
-  public updateGroupJoinRequests({ groupJid, action, participants }: GroupJoinRequestsDto) {
-    return this.run('Error updating join requests', async (client) => ({
-      participants: await client.groupRequestParticipantsUpdate(groupJid, participants.map(createJid), action),
-    }));
   }
 
   public updateGroupJoinApproval({ groupJid, mode }: GroupJoinApprovalDto) {

@@ -21,6 +21,7 @@
 
 .choices {
   display: flex;
+  flex-wrap: wrap;
   gap: var(--bar);
 }
 
@@ -115,6 +116,13 @@
 .tag {
   font-size: 0.875rem;
   text-align: end;
+}
+
+.tag {
+  max-width: 8rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .preview:nth-last-child(1) {

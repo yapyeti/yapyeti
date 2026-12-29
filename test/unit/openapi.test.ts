@@ -386,3 +386,16 @@ describe('the page', () => {
   });
 });
 
+it('says that a request can be repeated while the server starts, only where the server answers it', () => {
+  const says = (path: string, method: string) => {
+    const { responses } = (document as any).paths[path][method];
+    return /`nothingSent: true` and `Retry-After`/.test(responses[503]?.description ?? '');
+  };
+  expect(says('/message/sendText/{instanceName}', 'post')).toBe(true);
+  expect(says('/webhook/find/{instanceName}', 'get')).toBe(true);
+  expect(says('/typebot/create/{instanceName}', 'post')).toBe(false);
+  for (const path of ['/settings/sendLimits', '/settings/resumeSending', '/webhook/evolution/secret'])
+    expect(says(`${path}/{instanceName}`, 'post'), path).toBe(false);
+  // Without a key, and so without the guard that answers it.
+  expect(says('/chatwoot/webhook/{instanceName}', 'post')).toBe(false);
+});

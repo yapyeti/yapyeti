@@ -24,8 +24,17 @@ services:
       SESSION_HOURS: ${SESSION_HOURS:-}
       POLL_SECONDS: ${POLL_SECONDS:-}
       PHONE_PAGE_URL: ${PHONE_PAGE_URL:-}
+      PHONE_SERVICE_URL: ${PHONE_SERVICE_URL:-}
+      PHONE_USER: ${PHONE_USER:-}
+      PHONE_PASSWORD: ${PHONE_PASSWORD:-}
+      DATA_DIR: ${DATA_DIR:-}
       HOST: 0.0.0.0
+    volumes:
+      - cards:/panel/data # the labels and the notes: `docker compose down -v` deletes them
     ports:
       - '127.0.0.1:8096:8096' # for the proxy with HTTPS
     logging:
       options: { max-size: 10m, max-file: '3' }
+
+volumes:
+  cards:

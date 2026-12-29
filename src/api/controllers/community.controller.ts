@@ -46,7 +46,7 @@ export class CommunityController {
   }
 
   public async joinRequests({ instanceName }: InstanceDto, data: CommunityJidDto) {
-    return await this.communities(instanceName).joinRequests(data.communityJid);
+    return await featureOf(this.waMonitor, instanceName, 'joinRequests').list(data.communityJid);
   }
 
   public async create({ instanceName }: InstanceDto, data: CommunityCreateDto) {
@@ -86,7 +86,8 @@ export class CommunityController {
   }
 
   public async updateJoinRequests({ instanceName }: InstanceDto, data: CommunityJoinRequestsDto) {
-    return await this.communities(instanceName).updateJoinRequests(data);
+    const { communityJid, action, participants } = data;
+    return await featureOf(this.waMonitor, instanceName, 'joinRequests').answer(communityJid, action, participants);
   }
 
   public async updateSubject({ instanceName }: InstanceDto, data: CommunitySubjectDto) {

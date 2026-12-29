@@ -1,6 +1,6 @@
 // The way in. The two fields are always the same ones: an error does not take away what was written.
 import { at, button, h, paint } from './dom.js';
-import { themeButton, languageButtons, theme } from './look.js';
+import { themeButton, languageButtons, logo, theme } from './look.js';
 import { signIn } from './session.js';
 import { state, t } from './store.js';
 import { problemText, wait } from './words.js';
@@ -80,7 +80,7 @@ export function paintLogin() {
   paint(at('login'), sign, () => {
     if (session) return null;
     return [
-      h('header', null, h('h1', null, title), languageButtons('quiet'), themeButton('quiet')),
+      h('header', null, h('h1', { class: 'brand' }, logo(title)), languageButtons('quiet'), themeButton('quiet')),
       h('img', {
         src: theme() === 'light' ? '/booth-day.webp' : '/booth-night.webp',
         alt: '',

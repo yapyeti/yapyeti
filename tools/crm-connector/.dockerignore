@@ -1,0 +1,4 @@
+*
+!package.json
+!*.mjs
+!src

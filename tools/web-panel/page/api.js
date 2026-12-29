@@ -4,10 +4,13 @@ import { state } from './store.js';
 const TIMEOUT_MS = 60_000;
 
 export class Problem extends Error {
-  /** `noNetwork`: the answer was lost, so nobody knows if it was done. `gone`: the page no longer wants it. */
-  constructor(code, { retryAfter, status } = {}) {
+  /**
+   * `noNetwork`: the answer was lost, so nobody knows if it was done. `gone`: the page no longer wants it. `now` is what there
+   * is of something that another person changed.
+   */
+  constructor(code, { retryAfter, status, now } = {}) {
     super(code);
-    Object.assign(this, { code, retryAfter, status });
+    Object.assign(this, { code, retryAfter, status, now });
   }
 }
 
@@ -34,10 +37,14 @@ export async function ask(path, { method = 'GET', body, signal, timeout = TIMEOU
       signal: limitOf(signal, timeout),
     });
     if (res.ok) return res;
-    const { error, retryAfter } = await res.json().catch(() => ({}));
+    const { error, retryAfter, note, label } = await res.json().catch(() => ({}));
     // Not of an answer that comes late, when the same person or another one is in again.
     if (res.status === 401 && path !== 'login' && session && state.session === session) onSignedOut();
-    throw new Problem(typeof error === 'string' ? error : 'failed', { retryAfter, status: res.status });
+    throw new Problem(typeof error === 'string' ? error : 'failed', {
+      retryAfter,
+      status: res.status,
+      now: note ?? label,
+    });
   } catch (error) {
     if (error instanceof Problem) throw error;
     throw new Problem(signal?.aborted ? 'gone' : 'noNetwork');

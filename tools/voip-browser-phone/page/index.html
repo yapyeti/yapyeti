@@ -71,7 +71,12 @@
     </div>
 
     <header>
-      <h1 data-text="title"></h1>
+      <!-- The one that is read over what there is behind, which phone.css knows. The name is for who does not see it. -->
+      <h1>
+        <img class="on-light" src="/logo-light.svg" alt="" width="144" height="30" />
+        <img class="on-dark" src="/logo-dark.svg" alt="" width="144" height="30" />
+        <span class="unseen" data-text="title"></span>
+      </h1>
       <button type="button" id="language" class="quiet"></button>
       <button type="button" id="logout" class="quiet" data-text="signOut" hidden></button>
     </header>

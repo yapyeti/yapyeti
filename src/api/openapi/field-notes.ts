@@ -65,6 +65,10 @@ export const fieldNotes: Record<string, string> = {
   allowedDestinations:
     'Who can be called: full numbers, beginnings such as `1555*`, or `*` for anyone. Empty is nobody.',
   maxConcurrentCalls: 'Calls at the same time.',
+  instanceCanChange:
+    'Whether the key of the instance can change `allowedDestinations` and `maxConcurrentCalls`. Only the global key can say so.',
+  instanceMaxConcurrentCalls:
+    'The most that the key of the instance can set `maxConcurrentCalls` to. If it is not sent when the instance is allowed, it is what there is then. With the global key, to lower it also lowers `maxConcurrentCalls`, and a `maxConcurrentCalls` below it becomes the most.',
   maxCallsPerDay: 'Calls placed in 24 hours.',
   maxAnswersPerDay: 'Calls answered in 24 hours.',
   maxAnswersPerCaller: 'Calls answered to the same person in 24 hours.',

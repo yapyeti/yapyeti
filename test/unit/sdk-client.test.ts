@@ -379,12 +379,55 @@ describe('the repeats', () => {
     }
   });
 
+  it('send again what the server refused before doing anything, because it was starting', async () => {
+    const message = ['The "support" instance is not loaded yet, and nothing was done', { nothingSent: true }];
+    const starting = (status: number, headers = {}) => json(status, { status, response: { message } }, headers);
+    const wait = { 'retry-after': '0' };
+
+    const { yapyeti, requests } = await client(flaky(2, starting(503, wait)));
+    expect(await yapyeti.messages.sendText('support', text)).toEqual({ ok: true });
+    expect(requests).toHaveLength(3);
+
+    const never = await client(starting(503, wait), { maxRetries: 0 });
+    expect(await failure(never.yapyeti.messages.sendText('support', text))).toMatchObject({ outcomeUnknown: false });
+    expect(never.requests).toHaveLength(1);
+
+    // Cancelled while it waits: it is known that nothing left.
+    const stop = new AbortController();
+    const waiting = await client(starting(503, { 'retry-after': '5' }));
+    const cancelled = failure(waiting.yapyeti.messages.sendText('support', text, { signal: stop.signal }));
+    await vi.waitFor(() => expect(waiting.requests).toHaveLength(1));
+    setTimeout(() => stop.abort(), 50);
+    expect(await cancelled).toMatchObject({ reason: 'aborted', outcomeUnknown: false });
+
+    // Without all three it is another 503, or the one of a proxy.
+    const doubt = json(503, { response: { message: [...message, { outcomeUnknown: true }] } }, wait);
+    for (const fail of [starting(503), starting(500, wait), starting(429, wait), json(503, {}, wait), doubt]) {
+      const other = await client(flaky(1, fail));
+      await failure(other.yapyeti.messages.sendText('support', text));
+      expect(other.requests).toHaveLength(1);
+    }
+  });
+
   it('do not insist when the server said no', async () => {
     for (const status of [400, 401, 403, 404, 500]) {
       const { yapyeti, requests } = await client(refusal(status));
       await failure(yapyeti.chats.findChats('support'));
       expect(requests).toHaveLength(1);
     }
+  });
+
+  it('do not come back all at once after what the server asks for, and never before', async () => {
+    const waits: number[] = [];
+    const later = vi.spyOn(globalThis, 'setTimeout');
+    for (const random of [0, 0.5, 0.999]) {
+      vi.spyOn(Math, 'random').mockReturnValue(random);
+      later.mockClear();
+      const { yapyeti } = await client(flaky(1, json(429, {}, { 'retry-after': '1' })));
+      await yapyeti.chats.findChats('support');
+      waits.push(...later.mock.calls.map(([, ms]) => Number(ms)).filter((ms) => ms >= 1000 && ms <= 1200));
+    }
+    expect(waits.map(Math.round)).toEqual([1000, 1100, 1200]);
   });
 
   it('wait what the server asks for, unless there is no time for it', async () => {

@@ -45,6 +45,12 @@ vi.mock('@utils/outboundAddress', async (original) => ({
   assertPublicMediaUrl: async () => undefined,
   assertPublicUrl: async () => undefined,
 }));
+// Neither are the ones that a bot calls on its own: the answer is that they do not exist.
+vi.mock('node:dns', async (original) => ({
+  ...(await original<object>()),
+  lookup: (name: string, _options: object, callback: (error: Error) => void) =>
+    setImmediate(callback, Object.assign(new Error(`getaddrinfo ENOTFOUND ${name}`), { code: 'ENOTFOUND' })),
+}));
 vi.mock('@utils/fetchLatestWaWebVersion', () => ({ fetchLatestWaWebVersion: { known: async () => [2, 3000, 1] } }));
 
 let routes: LiveRoute[];

@@ -69,6 +69,7 @@ the build. Besides:
 | `400`, `Envio suspenso: ...`, with `429` or `rate-overlimit` | WhatsApp warned of too many messages, and YapYeti stopped the sends | Find out what sent them. Then `POST /settings/resumeSending/{instance}` |
 | `400`, `Envio suspenso: ...` or `Conexão suspensa: ...`, with `401`, `403` or `440` | WhatsApp closed the session | Find out why, in [Link a number](#link-a-number). Then `GET /instance/connect/{instance}`, which also lets it send again |
 | `400`, with `"exists":false` | That number is not on WhatsApp | Write it with its country code, without `+`, spaces or the zero in front |
+| `503`, `is not loaded yet` or `is not connected yet`, with `"nothingSent":true` | The server has just started, or the instance has not connected since. Nothing was done | Repeat it after the seconds of `Retry-After`. If it goes on, look at `GET /instance/connectionState/{instanceName}` and at its proxy. Another `503` can come after the message left: look at the chat first |
 | `Connection Closed`, with `400` or `500` | The account is not linked at this moment | [Know that a number is connected](operations.md#know-that-a-number-is-connected) |
 | `points to a private or internal network address` | The file to send is in your own network | Send the file itself, as in [the guide](guides/send-and-receive.md#send), or in base64 |
 | `400`, `The host "..." could not be resolved` | The name in the address of the file is wrong, or the server has no DNS | Correct it, or send the file itself |
@@ -95,7 +96,7 @@ the build. Besides:
 |---|---|---|
 | `VoIP is disabled: set VOIP_ENABLED=true` | The calls are off | Write it in `.env`, and `docker compose up -d --wait` |
 | `WhatsApp is not connected` | The account is not linked, or it is still connecting after a restart | Wait until `state` is `open` |
-| `allowedDestinations: calls to the number ending in ... are not allowed on this instance` | Nobody can be called until you say who | [Limits](voice/README.md#limits), with the global key |
+| `allowedDestinations: calls to the number ending in ... are not allowed on this instance` | Nobody can be called until you say who | [Limits](voice/README.md#limits), with the global key, or [from the panel](web-panel.md#who-can-be-called) |
 | `connector.url must be wss://, unless its host is in VOIP_CONNECTOR_ALLOWED_HOSTS` | The connector is in your own network | Add its name and port to that variable |
 | `The audio bridge is not set up: set VOIP_BRIDGE_URL` | `bridge` is on, and there is no connector | Give one to the instance, or to the server |
 | `The voice connector did not take the call: ...` | The connector is off, or it refused the token | Look at its log. In Docker, `127.0.0.1` is the container itself: use the name of the other one |

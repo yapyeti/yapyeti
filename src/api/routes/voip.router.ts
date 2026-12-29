@@ -3,6 +3,7 @@ import {
   VoipAcceptDto,
   VoipCallIdDto,
   VoipHistoryDto,
+  VoipLimitsDto,
   VoipPlaceDto,
   VoipPlayDto,
   VoipRecordingDto,
@@ -16,6 +17,7 @@ import {
   voipAcceptSchema,
   voipCallIdSchema,
   voipHistorySchema,
+  voipLimitsChangeSchema,
   voipPlaceSchema,
   voipPlaySchema,
   voipRecordingSchema,
@@ -63,6 +65,8 @@ export class VoipRouter extends RouterBroker {
     route('settings', voipSettingsSchema, VoipSettingsDto, (i, d) => voipController.settings(i, d), HttpStatus.OK, [
       limitsNeedGlobalKey,
     ]);
+    // Open to the key of the instance: whether it may is in its settings, which only the global key changes.
+    route('limits', voipLimitsChangeSchema, VoipLimitsDto, (i, d) => voipController.limits(i, d));
   }
 
   public readonly router: Router = Router();

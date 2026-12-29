@@ -459,12 +459,14 @@ const ringEndOf = (call) => {
 
 /** Why YapYeti did not place or answer the call, as the page is told. */
 function refusalOf(status, body) {
-  const message = [body?.response?.message ?? body?.message].flat().map(textOf).join(' ');
+  const items = [body?.response?.message ?? body?.message].flat();
+  const message = items.map(textOf).join(' ');
   if (status === 0) return 'unreachable';
   if (status === 401) return 'refused';
   if (status === 403) return 'notAllowed';
   if (status === 404) return 'missed';
   if (status === 429) return /^max(Concurrent|Total)Calls/.test(message) ? 'lineBusy' : 'dayLimit';
-  if (status === 503) return 'connector';
+  // The instance is not ready yet, and the connector was not even asked.
+  if (status === 503) return items.some((item) => item?.nothingSent === true) ? 'offline' : 'connector';
   return /not connected|no WhatsApp session/.test(message) ? 'offline' : 'failed';
 }

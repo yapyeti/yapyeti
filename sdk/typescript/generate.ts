@@ -29,7 +29,10 @@ const NAMES: Record<string, string> = {
   'GET /metrics': 'server.metrics',
   'GET /settings/sendLimits/{instanceName}': 'settings.getSendLimits',
   'POST /settings/sendLimits/{instanceName}': 'settings.setSendLimits',
+  'GET /settings/accountLimits/{instanceName}': 'settings.getAccountLimits',
   'GET /group/acceptInviteCode/{instanceName}': 'groups.acceptInviteCodeByGet',
+  'GET /group/joinRules/{instanceName}': 'groups.getJoinRules',
+  'POST /group/joinRules/{instanceName}': 'groups.setJoinRules',
   'POST /openai/creds/{instanceName}': 'openai.createCreds',
   'GET /openai/creds/{instanceName}': 'openai.findCreds',
   'DELETE /openai/creds/{openaiCredsId}/{instanceName}': 'openai.deleteCreds',
@@ -58,10 +61,10 @@ const READS = [
   /^GET \/chat\/(findChatByRemoteJid|fetchPrivacySettings)\b/,
   /^POST \/chat\/(findContacts|findMessages|findStatusMessage|findChats|findChannels)\b/,
   /^POST \/voip\/(status|history|recording)\b/,
-  /^GET \/group\/(findGroupInfos|fetchAllGroups|participants|inviteCode|inviteInfo|joinRequests)\b/,
+  /^GET \/group\/(findGroupInfos|fetchAllGroups|participants|inviteCode|inviteInfo|joinRequests|joinRules)\b/,
   /^GET \/community\/(find|fetchAll|linkedGroups|participants|inviteCode|inviteInfo|joinRequests)\b/,
   /^GET \/newsletter\/(find|messages)\b/,
-  /^GET \/settings\/(find|sendLimits)\b/,
+  /^GET \/settings\/(find|sendLimits|accountLimits)\b/,
   /^GET \/\w+\/(find|fetch|fetchSettings|fetchSessions|findLabels)\//,
   /^GET \/openai\/(creds|getModels)\b/,
   /^GET \/evohub\//,
@@ -120,7 +123,7 @@ const listOf = (type: string) => (/^\w+$/.test(type) ? `${type}[]` : `Array<${ty
 /** They limit a value, and a type cannot say it: the server checks them. */
 const LIMITS = ['pattern', 'format', 'default', 'title', 'uniqueItems']
   .concat(['minItems', 'maxItems', 'minLength', 'maxLength', 'minimum', 'maximum'])
-  .concat(['description', 'additionalProperties']);
+  .concat(['minProperties', 'description', 'additionalProperties']);
 const KNOWN = [...LIMITS, 'type', 'enum', 'properties', 'required', 'items', 'oneOf', 'allOf'];
 const TYPES: Record<string, string> = {
   string: 'string',

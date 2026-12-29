@@ -1,9 +1,16 @@
-// The language and the theme, which are of the browser and stay in it.
-import { button } from './dom.js';
+// The logo, and the language and the theme, which are of the browser and stay in it.
+import { button, h } from './dom.js';
 import { state, t, update } from './store.js';
 import { TEXTS } from './texts.js';
 
 export const theme = () => document.documentElement.dataset.theme;
+
+/** Each one is for what it has behind, which the style knows: the theme, and if the sign is lit. */
+export const logo = (name) => [
+  h('img', { class: 'on-light', src: '/logo-light.svg', alt: '', width: 144, height: 30 }),
+  h('img', { class: 'on-dark', src: '/logo-dark.svg', alt: '', width: 144, height: 30 }),
+  h('span', { class: 'unseen' }, name),
+];
 
 function setTheme(next) {
   localStorage.setItem('panel-theme', next);

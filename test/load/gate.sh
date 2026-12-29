@@ -158,7 +158,9 @@ run_step() {
     types) in_gate --network none -e NODE_OPTIONS=--max-old-space-size=3584 "$GATE_IMAGE" npx tsc --noEmit ;;
     lint) in_gate --network none "$GATE_IMAGE" npm run lint:check ;;
     # Some tests look up the name of their made-up address. With one here they need no internet, and nothing gets out.
-    unit) in_gate --network none --add-host example.com:93.184.215.14 "$GATE_IMAGE" node test/load/tests.mjs ;;
+    # Their databases live in /tmp and wait for the disk at every write: over a thousand times in one test. In memory, a
+    # busy disk of the shared machine does not decide whether they pass. `exec`, because some tests run what they write there.
+    unit) in_gate --network none --add-host example.com:93.184.215.14 --tmpfs /tmp:exec "$GATE_IMAGE" node test/load/tests.mjs ;;
     build)
       docker rm -f "$NAME-build" >/dev/null 2>&1 || true
       docker run --name "$NAME-build" "${OURS[@]}" --init --network none -e NODE_OPTIONS=--max-old-space-size=4096 "$GATE_IMAGE" npm run build

@@ -1,5 +1,7 @@
 import { ChildProcess, spawn } from 'node:child_process';
 import { once } from 'node:events';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline';
 import { vi } from 'vitest';
@@ -28,10 +30,15 @@ export interface Panel {
   stop(): Promise<void>;
 }
 
+/** With `DATA_DIR` it is of whoever starts it, to start another panel with the same cards. */
+export const cardsFolder = () => mkdtempSync(join(tmpdir(), 'web-panel-cards-'));
+
 export async function startPanel(env: Record<string, string> = {}): Promise<Panel> {
   const args = ['--import', './test/support/sdk-from-source.mjs', 'tools/web-panel/panel.mjs'];
+  const folder = env.DATA_DIR ?? cardsFolder();
   const child = spawn(process.execPath, args, {
     env: {
+      DATA_DIR: folder,
       PATH: process.env.PATH,
       INSTANCE,
       INSTANCE_KEY: KEY,
@@ -45,6 +52,7 @@ export async function startPanel(env: Record<string, string> = {}): Promise<Pane
     },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
+  if (!env.DATA_DIR) child.once('exit', () => rmSync(folder, { recursive: true, force: true }));
   const logs: string[] = [];
   createInterface({ input: child.stderr }).on('line', (line) => logs.push(line));
   const lines = createInterface({ input: child.stdout });

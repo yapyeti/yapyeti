@@ -3,6 +3,7 @@ import {
   VoipAcceptDto,
   VoipCallIdDto,
   VoipHistoryDto,
+  VoipLimitsDto,
   VoipPlaceDto,
   VoipPlayDto,
   VoipRecordingDto,
@@ -61,6 +62,10 @@ export class VoipController {
 
   public async settings({ instanceName }: InstanceDto, data: VoipSettingsDto) {
     return this.voip(instanceName).updateSettings(data);
+  }
+
+  public async limits({ instanceName }: InstanceDto, { add, remove, maxConcurrentCalls }: VoipLimitsDto) {
+    return this.voip(instanceName).changeLimits({ add, remove, maxConcurrentCalls });
   }
 
   private voip(instanceName: string): VoipCallService {

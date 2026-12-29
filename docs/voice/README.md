@@ -34,6 +34,7 @@ All of them are `POST`, with the key of the instance. `/docs` has every field.
 | `/voip/history/{instance}` | [All the calls](#call-history), also from before a restart |
 | `/voip/recording/{instance}` | The [recording](#recordings) of a call that ended |
 | `/voip/settings/{instance}` | Automatic answering, recording, connector and limits. What you leave out stays as it was |
+| `/voip/limits/{instance}` | Who can be called, with the key of the instance, [if the global key allows it](#let-the-instance-change-who-can-be-called) |
 
 `/voip/place` and `/voip/accept` also take `record`, `audio`, `bridge` and `maxDurationSeconds` (5 to 3600).
 
@@ -192,7 +193,8 @@ answered and keeps ringing, and an outgoing call is not dialled: the request get
 ## Limits
 
 Calls cost money, and whoever has the key of an instance can place them. The limits start closed and only the
-**global** key can change them (with an instance key, `401`). `limits` in `POST /voip/settings/{instance}`:
+**global** key can change them (with an instance key, `401`), unless it [lets the instance](#let-the-instance-change-who-can-be-called)
+change some. `limits` in `POST /voip/settings/{instance}`:
 
 | Field | Default | Meaning |
 |---|---|---|
@@ -202,6 +204,8 @@ Calls cost money, and whoever has the key of an instance can place them. The lim
 | `maxAnswersPerDay` | `50` | Calls answered in the last 24 hours |
 | `maxAnswersPerCaller` | `10` | Of those, the ones from the same person |
 | `maxCallSeconds` | `VOIP_MAX_CALL_SECONDS` | Longest call. It cannot go over that variable |
+| `instanceCanChange` | `false` | Whether the key of the instance can change who can be called, and the calls at the same time |
+| `instanceMaxConcurrentCalls` | What `maxConcurrentCalls` is when the permission is given | With that permission, the most that it can put in `maxConcurrentCalls`. With the global key, to lower it also lowers `maxConcurrentCalls`, and a `maxConcurrentCalls` below it becomes the most, also if it is the value that was there |
 
 `allowedDestinations` takes full numbers (`15550100000`), prefixes (`1555*`) or `*` for anyone, always with the country
 code and digits only. A list replaces the one before. Numbers are compared as WhatsApp writes them. In a few countries
@@ -236,6 +240,30 @@ The refusal starts with the name of the limit:
   }
 }
 ```
+
+### Let the instance change who can be called
+
+With `{"limits": {"instanceCanChange": true}}` and the global key, the key of the instance can use
+`POST /voip/limits/{instance}`, and so can [the panel](../web-panel.md#who-can-be-called) and any other program that has that key:
+
+| Field | Meaning |
+|---|---|
+| `add` | Entries to put in `allowedDestinations`. `["*"]` is anyone, and the rest of the list stays |
+| `remove` | Entries to take off. `["*"]` goes back to the list |
+| `maxConcurrentCalls` | Calls at the same time, up to `instanceMaxConcurrentCalls` |
+
+```bash
+curl -X POST http://localhost:8080/voip/limits/support \
+  -H 'apikey: <instance key>' -H 'content-type: application/json' -d '{"add": ["15550100001"]}'
+```
+
+It takes nothing else: neither the permission nor another limit. Without the permission it answers `403` with `instanceCanChange`,
+over the most `403` with `maxConcurrentCalls`, and with more than 1000 entries `400`. It counts from the next call. Each change is in the
+log, with only the last digits of a number.
+
+If you go back to an earlier version, who can be called stays as it was chosen, and only the global key can change it again. The
+permission and `instanceMaxConcurrentCalls` are not lost: they count once more when you update, also if you lowered
+`maxConcurrentCalls` in the meantime. To take the permission away for good, do it before you go back.
 
 ## Transfers
 

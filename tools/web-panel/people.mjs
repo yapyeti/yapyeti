@@ -11,6 +11,10 @@ export class People {
   #doubtful = new Set();
   /** The number of the account: it comes beside the address of others in what the account writes. */
   own;
+  /** Whether something is written of an address: what is known of it does not make room for the others. */
+  isKept = () => false;
+  /** Told of the addresses whose pair is another one. */
+  onChange = () => undefined;
 
   otherOf(address) {
     return this.#pairs.get(address);
@@ -25,6 +29,17 @@ export class People {
   addressesOf(address) {
     const other = this.#pairs.get(address);
     return other ? [address, other] : [address];
+  }
+
+  /** Whether it was said that the address is of one person, and then of another one. */
+  isDoubtful(address) {
+    return this.#doubtful.has(address);
+  }
+
+  /** What was known before the service started. */
+  restore(address, other, isDoubtful) {
+    if (isDoubtful) this.#doubtful.add(address);
+    else if (other) this.join(address, other);
   }
 
   /** @returns {'joined' | 'parted' | undefined} what changed */
@@ -44,18 +59,27 @@ export class People {
         this.#pairs.delete(address);
         this.#doubtful.add(address);
       }
+      this.#makeRoom(this.#doubtful);
+      this.onChange([phone, hidden, ...others]);
       return 'parted';
     }
     if (this.#doubtful.has(phone) || this.#doubtful.has(hidden)) return undefined;
     this.#pairs.set(phone, hidden);
     this.#pairs.set(hidden, phone);
-    if (this.#pairs.size > MAX_PAIRS) this.#forget(this.#pairs.keys().next().value);
-    if (this.#doubtful.size > MAX_PAIRS) this.#doubtful.delete(this.#doubtful.values().next().value);
+    this.#makeRoom(this.#pairs);
+    this.onChange([phone, hidden]);
     return 'joined';
   }
 
-  #forget(address) {
-    this.#pairs.delete(this.#pairs.get(address));
-    this.#pairs.delete(address);
+  /** The oldest one goes, of the ones that have nothing written. */
+  #makeRoom(known) {
+    if (known.size <= MAX_PAIRS) return;
+    for (const address of known.keys()) {
+      const other = this.#pairs.get(address);
+      if (this.isKept(address) || (other && this.isKept(other))) continue;
+      known.delete(address);
+      if (other) known.delete(other);
+      return;
+    }
   }
 }

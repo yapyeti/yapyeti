@@ -101,6 +101,8 @@ export type EventsRabbitmq = {
   GROUPS_UPSERT: boolean;
   GROUPS_UPDATE: boolean;
   GROUP_PARTICIPANTS_UPDATE: boolean;
+  GROUP_JOIN_REQUEST: boolean;
+  ACCOUNT_LIMITS_UPDATE: boolean;
   CALL: boolean;
   TYPEBOT_START: boolean;
   TYPEBOT_CHANGE_STATUS: boolean;
@@ -149,6 +151,8 @@ export type Sqs = {
     CONTACTS_UPDATE: boolean;
     CONTACTS_UPSERT: boolean;
     GROUP_PARTICIPANTS_UPDATE: boolean;
+    GROUP_JOIN_REQUEST: boolean;
+    ACCOUNT_LIMITS_UPDATE: boolean;
     GROUPS_UPDATE: boolean;
     GROUPS_UPSERT: boolean;
     LABELS_ASSOCIATION: boolean;
@@ -247,6 +251,8 @@ export type EventsWebhook = {
   GROUPS_UPSERT: boolean;
   GROUPS_UPDATE: boolean;
   GROUP_PARTICIPANTS_UPDATE: boolean;
+  GROUP_JOIN_REQUEST: boolean;
+  ACCOUNT_LIMITS_UPDATE: boolean;
   CALL: boolean;
   TYPEBOT_START: boolean;
   TYPEBOT_CHANGE_STATUS: boolean;
@@ -281,6 +287,8 @@ export type EventsPusher = {
   GROUPS_UPSERT: boolean;
   GROUPS_UPDATE: boolean;
   GROUP_PARTICIPANTS_UPDATE: boolean;
+  GROUP_JOIN_REQUEST: boolean;
+  ACCOUNT_LIMITS_UPDATE: boolean;
   CALL: boolean;
   TYPEBOT_START: boolean;
   TYPEBOT_CHANGE_STATUS: boolean;
@@ -639,6 +647,8 @@ export class ConfigService {
           GROUPS_UPSERT: process.env?.RABBITMQ_EVENTS_GROUPS_UPSERT === 'true',
           GROUPS_UPDATE: process.env?.RABBITMQ_EVENTS_GROUPS_UPDATE === 'true',
           GROUP_PARTICIPANTS_UPDATE: process.env?.RABBITMQ_EVENTS_GROUP_PARTICIPANTS_UPDATE === 'true',
+          GROUP_JOIN_REQUEST: process.env?.RABBITMQ_EVENTS_GROUP_JOIN_REQUEST === 'true',
+          ACCOUNT_LIMITS_UPDATE: process.env?.RABBITMQ_EVENTS_ACCOUNT_LIMITS_UPDATE === 'true',
           CALL: process.env?.RABBITMQ_EVENTS_CALL === 'true',
           TYPEBOT_START: process.env?.RABBITMQ_EVENTS_TYPEBOT_START === 'true',
           TYPEBOT_CHANGE_STATUS: process.env?.RABBITMQ_EVENTS_TYPEBOT_CHANGE_STATUS === 'true',
@@ -677,6 +687,8 @@ export class ConfigService {
           GROUPS_UPSERT: process.env?.NATS_EVENTS_GROUPS_UPSERT === 'true',
           GROUPS_UPDATE: process.env?.NATS_EVENTS_GROUPS_UPDATE === 'true',
           GROUP_PARTICIPANTS_UPDATE: process.env?.NATS_EVENTS_GROUP_PARTICIPANTS_UPDATE === 'true',
+          GROUP_JOIN_REQUEST: process.env?.NATS_EVENTS_GROUP_JOIN_REQUEST === 'true',
+          ACCOUNT_LIMITS_UPDATE: process.env?.NATS_EVENTS_ACCOUNT_LIMITS_UPDATE === 'true',
           CALL: process.env?.NATS_EVENTS_CALL === 'true',
           TYPEBOT_START: process.env?.NATS_EVENTS_TYPEBOT_START === 'true',
           TYPEBOT_CHANGE_STATUS: process.env?.NATS_EVENTS_TYPEBOT_CHANGE_STATUS === 'true',
@@ -706,6 +718,8 @@ export class ConfigService {
           CONTACTS_UPDATE: process.env?.SQS_GLOBAL_CONTACTS_UPDATE === 'true',
           CONTACTS_UPSERT: process.env?.SQS_GLOBAL_CONTACTS_UPSERT === 'true',
           GROUP_PARTICIPANTS_UPDATE: process.env?.SQS_GLOBAL_GROUP_PARTICIPANTS_UPDATE === 'true',
+          GROUP_JOIN_REQUEST: process.env?.SQS_GLOBAL_GROUP_JOIN_REQUEST === 'true',
+          ACCOUNT_LIMITS_UPDATE: process.env?.SQS_GLOBAL_ACCOUNT_LIMITS_UPDATE === 'true',
           GROUPS_UPDATE: process.env?.SQS_GLOBAL_GROUPS_UPDATE === 'true',
           GROUPS_UPSERT: process.env?.SQS_GLOBAL_GROUPS_UPSERT === 'true',
           LABELS_ASSOCIATION: process.env?.SQS_GLOBAL_LABELS_ASSOCIATION === 'true',
@@ -763,6 +777,8 @@ export class ConfigService {
           GROUPS_UPSERT: process.env?.KAFKA_EVENTS_GROUPS_UPSERT === 'true',
           GROUPS_UPDATE: process.env?.KAFKA_EVENTS_GROUPS_UPDATE === 'true',
           GROUP_PARTICIPANTS_UPDATE: process.env?.KAFKA_EVENTS_GROUP_PARTICIPANTS_UPDATE === 'true',
+          GROUP_JOIN_REQUEST: process.env?.KAFKA_EVENTS_GROUP_JOIN_REQUEST === 'true',
+          ACCOUNT_LIMITS_UPDATE: process.env?.KAFKA_EVENTS_ACCOUNT_LIMITS_UPDATE === 'true',
           CALL: process.env?.KAFKA_EVENTS_CALL === 'true',
           TYPEBOT_START: process.env?.KAFKA_EVENTS_TYPEBOT_START === 'true',
           TYPEBOT_CHANGE_STATUS: process.env?.KAFKA_EVENTS_TYPEBOT_CHANGE_STATUS === 'true',
@@ -830,6 +846,8 @@ export class ConfigService {
           GROUPS_UPSERT: process.env?.PUSHER_EVENTS_GROUPS_UPSERT === 'true',
           GROUPS_UPDATE: process.env?.PUSHER_EVENTS_GROUPS_UPDATE === 'true',
           GROUP_PARTICIPANTS_UPDATE: process.env?.PUSHER_EVENTS_GROUP_PARTICIPANTS_UPDATE === 'true',
+          GROUP_JOIN_REQUEST: process.env?.PUSHER_EVENTS_GROUP_JOIN_REQUEST === 'true',
+          ACCOUNT_LIMITS_UPDATE: process.env?.PUSHER_EVENTS_ACCOUNT_LIMITS_UPDATE === 'true',
           CALL: process.env?.PUSHER_EVENTS_CALL === 'true',
           TYPEBOT_START: process.env?.PUSHER_EVENTS_TYPEBOT_START === 'true',
           TYPEBOT_CHANGE_STATUS: process.env?.PUSHER_EVENTS_TYPEBOT_CHANGE_STATUS === 'true',
@@ -895,6 +913,8 @@ export class ConfigService {
           GROUPS_UPSERT: process.env?.WEBHOOK_EVENTS_GROUPS_UPSERT === 'true',
           GROUPS_UPDATE: process.env?.WEBHOOK_EVENTS_GROUPS_UPDATE === 'true',
           GROUP_PARTICIPANTS_UPDATE: process.env?.WEBHOOK_EVENTS_GROUP_PARTICIPANTS_UPDATE === 'true',
+          GROUP_JOIN_REQUEST: process.env?.WEBHOOK_EVENTS_GROUP_JOIN_REQUEST === 'true',
+          ACCOUNT_LIMITS_UPDATE: process.env?.WEBHOOK_EVENTS_ACCOUNT_LIMITS_UPDATE === 'true',
           CALL: process.env?.WEBHOOK_EVENTS_CALL === 'true',
           TYPEBOT_START: process.env?.WEBHOOK_EVENTS_TYPEBOT_START === 'true',
           TYPEBOT_CHANGE_STATUS: process.env?.WEBHOOK_EVENTS_TYPEBOT_CHANGE_STATUS === 'true',

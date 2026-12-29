@@ -156,6 +156,8 @@ export class Door {
 }
 
 const MAX_SESSIONS_PER_USER = 20;
+/** Who is speaking when their time is over can go on until they hang up. Not without end. */
+export const CALL_EXTRA_MS = 3_600_000;
 export const MAX_PAGES_PER_USER = 10;
 // What a person asks for with buttons. All their sessions and pages share it, so opening another one does not give more.
 const ASKS_AT_ONCE = 60;
@@ -197,8 +199,9 @@ export class Sessions {
     return session && !this.isOver(session) ? session : undefined;
   }
 
-  isOver(session) {
-    return session.closed || Date.now() >= session.expiresAt;
+  isOver({ closed, expiresAt, pages }) {
+    const late = Date.now() - expiresAt;
+    return closed || late >= CALL_EXTRA_MS || (late >= 0 && ![...pages].some((page) => page.call));
   }
 
   /** Signs out, with its calls. */
@@ -208,11 +211,11 @@ export class Sessions {
     session.pages.forEach((page) => page.signOut());
   }
 
-  /** Ends the ones whose time is over. A call in progress is not cut: its page leaves when it ends. */
+  /** Ends the ones whose time is over. */
   sweep() {
     for (const session of this.#sessions.values()) {
       if (!this.isOver(session)) continue;
-      session.pages.forEach((page) => !page.call && page.signOut());
+      session.pages.forEach((page) => page.signOut());
       if (!session.pages.size) this.#sessions.delete(session.id);
     }
   }

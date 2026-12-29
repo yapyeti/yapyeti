@@ -9,7 +9,7 @@ import { YapYeti, YapYetiApiError, YapYetiConnectionError } from '@yapyeti/sdk';
 
 import { fileIn } from './files.mjs';
 import { Refusal } from './refusal.mjs';
-import { addressOf, chatRow, messageRow, nameOf, numberOf } from './rows.mjs';
+import { addressOf, chatRow, isGroup, messageRow, nameOf, numberOf } from './rows.mjs';
 
 const MB = 1_048_576;
 const TIMEOUT_MS = 15_000;
@@ -50,6 +50,38 @@ function linkProblem(error) {
   return known ? new Refusal(...known) : error;
 }
 
+/** Why YapYeti does not change who can be called. Its words start with the name of the limit. */
+function limitsProblem(error) {
+  // A YapYeti from before has no such route. That the instance does not exist is also a 404, in other words.
+  if (statusOf(error) === 404 && error.reasons.some((reason) => reason.startsWith('Cannot POST')))
+    return new Refusal(409, 'limitsTooOld');
+  if (![400, 403].includes(statusOf(error))) return error;
+  const name = error.reasons.map((reason) => /^(\w+): /.exec(reason)?.[1]).find(Boolean);
+  const code = {
+    instanceCanChange: 'limitsLocked',
+    maxConcurrentCalls: 'overTheMost',
+    allowedDestinations: 'listFull',
+  }[name];
+  return code ? new Refusal(409, code) : error;
+}
+
+const ANYONE = '*';
+/** Who can be called. An entry is a number, or how the ones that can be called begin, with a `*` at the end. */
+function callLimitsOf(answer) {
+  const { limits } = answer?.settings ?? {};
+  const allowed = Array.isArray(limits?.allowedDestinations) ? limits.allowedDestinations : [];
+  const { instanceCanChange: canChange } = limits ?? {};
+  return {
+    isOff: answer?.enabled !== true,
+    isAnyone: allowed.includes(ANYONE),
+    numbers: allowed.filter((entry) => /^\d+\*?$/.test(entry)),
+    atOnce: Number(limits?.maxConcurrentCalls) || 1,
+    most: Number(limits?.instanceMaxConcurrentCalls) || 1,
+    // A YapYeti from before does not say it, and has nowhere to change it.
+    canChange: typeof canChange === 'boolean' ? canChange : null,
+  };
+}
+
 /** The reasons for which YapYeti sends nothing. They come as texts, some in Portuguese. */
 const NOT_SENT = [
   [/^Limite .* 60 segundos/, 'minuteLimit'],
@@ -73,7 +105,8 @@ function sendProblem(error) {
   const items = [body?.response?.message ?? body?.message ?? []].flat();
   if (said) return { state: 'notSent', error: said, retryAfter };
   if (items.some((item) => item?.exists === false)) return { state: 'notSent', error: 'notOnWhatsApp' };
-  if (items.some((item) => item?.nothingSent === true)) return { state: 'notSent', error: 'whatsappFailed' };
+  if (items.some((item) => item?.nothingSent === true))
+    return { state: 'notSent', error: 'whatsappFailed', retryAfter };
   if (statusOf(error) === 429) return { state: 'notSent', error: 'busy', retryAfter };
   // The guards of YapYeti answer these before they look at the message.
   if ([401, 403, 404].includes(statusOf(error))) return { state: 'notSent', error: 'refused' };
@@ -119,13 +152,13 @@ export function createYapYeti({ url, instance, key, onGlobalKey }) {
     return checking;
   }
 
-  /** Runs one request, after the check. What fails goes out as a Refusal. */
+  /** Runs one request, after the check. What fails goes out as a Refusal, with `isUnknown` if YapYeti can have done it. */
   async function ask(request) {
     await check();
     try {
       return await request(client);
     } catch (error) {
-      throw problemOf(error);
+      throw Object.assign(problemOf(error), { isUnknown: error.outcomeUnknown === true });
     }
   }
 
@@ -193,6 +226,12 @@ export function createYapYeti({ url, instance, key, onGlobalKey }) {
     }
   }
 
+  /** The phone names a call by its id and its moment: whoever calls chooses the id, and can repeat it. */
+  async function callOf(ring) {
+    const calls = (await client.calls.status(instance))?.calls;
+    return (Array.isArray(calls) ? calls : []).find((call) => `${call?.callId} ${call?.createdAt}` === ring);
+  }
+
   return {
     check,
 
@@ -251,6 +290,16 @@ export function createYapYeti({ url, instance, key, onGlobalKey }) {
     /** The private address of a phone. WhatsApp can be asked for it, so not for every chat. */
     hiddenAddressOf: (number) => ask(async () => addressOf((await client.chats.fetchLid(instance, { number }))?.lid)),
 
+    /** Whose call it is, by the name that the phone gives it. */
+    callerOf: (ring) =>
+      ask(async () => {
+        const address = addressOf((await callOf(ring))?.peer);
+        return address && !isGroup(address) ? address : undefined;
+      }),
+
+    /** Whether another phone of the account, such as the mobile, picked up the call. */
+    isElsewhere: (ring) => ask(async () => (await callOf(ring))?.status === 'answeredElsewhere'),
+
     /** @param {{ address: string, ref: string, author?: { address?: string } }[]} rows */
     markRead: (rows) =>
       ask(async () => {
@@ -263,7 +312,7 @@ export function createYapYeti({ url, instance, key, onGlobalKey }) {
         await client.chats.markMessageAsRead(instance, { readMessages });
       }),
 
-    /** Never throws, and never tries again. @returns {Promise<{ state: 'sent' | 'notSent' | 'unknown', ref?: string, error?: string, retryAfter?: number }>} */
+    /** Never throws. Only what YapYeti did not start is tried again, by the client. @returns {Promise<{ state: 'sent' | 'notSent' | 'unknown', ref?: string, error?: string, retryAfter?: number }>} */
     async send(address, text) {
       try {
         await check();
@@ -345,6 +394,24 @@ export function createYapYeti({ url, instance, key, onGlobalKey }) {
         await client.instances.restart(instance, { timeoutMs: CONNECT_TIMEOUT_MS }).catch((error) => {
           throw linkProblem(error);
         });
+      }),
+
+    callLimits: () => ask(async () => callLimitsOf(await client.calls.status(instance))),
+
+    /** Only what is given. @param {{ isAnyone?: boolean, add?: string, remove?: string, atOnce?: number }} change */
+    changeCallLimits: ({ isAnyone, add, remove, atOnce }) =>
+      ask(async () => {
+        const added = [add, isAnyone === true && ANYONE].filter(Boolean);
+        const removed = [remove, isAnyone === false && ANYONE].filter(Boolean);
+        const data = {
+          ...(added.length && { add: added }),
+          ...(removed.length && { remove: removed }),
+          ...(atOnce && { maxConcurrentCalls: atOnce }),
+        };
+        const answer = await client.calls.limits(instance, data).catch((error) => {
+          throw limitsProblem(error);
+        });
+        return callLimitsOf(answer);
       }),
 
     /** Nothing if it does not say it. */

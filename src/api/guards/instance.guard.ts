@@ -6,6 +6,8 @@ import { configService, Database } from '@config/env.config';
 import { BadRequestException, ForbiddenException, InternalServerErrorException, NotFoundException } from '@exceptions';
 import { NextFunction, Request, Response } from 'express';
 
+import { needsLoaded, notReady, sends } from './readiness';
+
 /** Loaded, or in the database, where one that still waits for its turn to load is, also with the sessions in Redis. */
 async function getInstance(instanceName: string, clientName?: string) {
   try {
@@ -14,6 +16,17 @@ async function getInstance(instanceName: string, clientName?: string) {
     return (await prismaRepository.instance.findMany({ where: { name: instanceName, clientName } })).length > 0;
   } catch (error) {
     throw new InternalServerErrorException(error?.toString());
+  }
+}
+
+/** The server listens before the saved instances are loaded, and an instance is loaded before it connects. */
+function assertReady(route: string, instanceName: string) {
+  const instance = waMonitor.waInstances[instanceName];
+  if (!instance && waMonitor.isLoading && needsLoaded(route)) {
+    throw notReady(`The "${instanceName}" instance is not loaded yet`);
+  }
+  if (instance?.isStarting && sends(route)) {
+    throw notReady(`The "${instanceName}" instance is not connected yet`);
   }
 }
 
@@ -33,6 +46,7 @@ export async function instanceExistsGuard(req: Request, _: Response, next: NextF
   if (!(await getInstance(param.instanceName, CLIENT_NAME))) {
     throw new NotFoundException(`The "${param.instanceName}" instance does not exist`);
   }
+  assertReady(route, param.instanceName);
 
   next();
 }

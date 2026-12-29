@@ -8,8 +8,8 @@
 import { createHash, createHmac, randomBytes } from 'node:crypto';
 import { setTimeout as wait } from 'node:timers/promises';
 
+import { plain } from './cards.mjs';
 import { canShow, MAX_FILE_BYTES } from './files.mjs';
-import { People } from './people.mjs';
 import { Refusal } from './refusal.mjs';
 import { isGroup, isPhone, numberOf } from './rows.mjs';
 import { CHATS_AT_ONCE, MESSAGES_AT_ONCE } from './yapyeti.mjs';
@@ -18,21 +18,25 @@ const CHATS_PER_PAGE = 50;
 const MAX_LINES = 5_000;
 const MAX_IDS = 20_000;
 const MAX_PREVIEW = 200;
+const MAX_QUERY = 120;
 /** Newest messages that are read when many came at once. With more, the pages load everything again. */
 const MAX_PAGES_BACK = 4;
 const REFRESH_MIN_MS = 5_000;
 const REFRESH_MAX_MS = 60_000;
 const SLOW_MS = 15_000;
 const RELOAD_MIN_MS = 15_000;
+/** While somebody waits for the chats, as a reload makes it start again. */
+const RELOAD_MAX_MS = 60_000;
+const ASK_AGAIN_MS = 10_000;
 /** What the messages of an answer say, in characters. One can have 65,536. */
 const MAX_PAGE_TEXT = 1_000_000;
 const MAX_TO_READ = MESSAGES_AT_ONCE;
 
 const markOf = (row) => createHash('sha256').update(JSON.stringify(row)).digest('base64');
-const byTime = (a, b) => b.at - a.at || (a.id < b.id ? 1 : -1);
+/** Without a message there is no time: they go at the end. */
+const byTime = ({ at: one = 0, id }, { at: other = 0, id: otherId }) => other - one || (id < otherId ? 1 : -1);
 
 export class Inbox {
-  people = new People();
   status = {
     yapyeti: 'checking',
     sending: 'ok',
@@ -54,7 +58,10 @@ export class Inbox {
   #loading;
   /** Changes when the chats are forgotten: what was asked before is of a list that is no longer there. */
   #age = 0;
-  #asked = new Set();
+  /** Who WhatsApp was asked for, and when it answered. */
+  #asked = new Map();
+  /** What WhatsApp is being asked, by address: whoever needs the same waits for the same answer. */
+  #asking = new Map();
   #pages = new Set();
   #isRunning = false;
   /** The newest messages, by id, with what they said the last time. */
@@ -68,9 +75,12 @@ export class Inbox {
   #slowAt = 0;
   #reloadedAt = 0;
   #isReloadDue = false;
+  /** How many wait for the chats. */
+  #waiting = 0;
 
   /** `encode(type, data)` makes the event that the pages get. */
-  constructor(api, { pollMs, encode, log }) {
+  constructor(api, { cards, pollMs, encode, log }) {
+    Object.assign(this, { cards, people: cards.people });
     this.#api = api;
     this.#pollMs = pollMs;
     this.#encode = encode;
@@ -206,7 +216,8 @@ export class Inbox {
     if (before && (!isWhole || total > expected + this.#uncounted)) this.#isReloadDue = true;
     this.#uncounted = before ? Math.max(0, expected - total) : 0;
     this.#total = total;
-    if (this.#isReloadDue && Date.now() - this.#reloadedAt > RELOAD_MIN_MS) this.#reload();
+    const every = this.#waiting ? RELOAD_MAX_MS : RELOAD_MIN_MS;
+    if (this.#isReloadDue && Date.now() - this.#reloadedAt > every) this.#reload();
   }
 
   #reload() {
@@ -227,6 +238,8 @@ export class Inbox {
     if (change === 'parted') return void (this.#isReloadDue = true);
     for (const other of others) this.tell('joined', { chatId: this.idOf(main), oldId: this.#idFor(other) });
     this.#tellChat(main);
+    // Who had a label with both was counted twice.
+    if (this.people.addressesOf(main).every((one) => this.people.isKept(one))) this.tellLabels();
   }
 
   // ---- the chats
@@ -278,9 +291,10 @@ export class Inbox {
     const [newest] = lines;
     return {
       id: this.#idFor(main),
-      name: lines.find(({ name }) => name)?.name,
+      name: lines.find(({ name }) => name)?.name ?? this.cards.nameOf(main),
       number: numberOf(main),
       isGroup: isGroup(main),
+      labels: this.cards.labelsOf(main),
       unread: lines.reduce((sum, { unread }) => sum + unread, 0),
       at: newest && newest.last.at * 1_000,
       last: newest && previewOf(this.viewOf(newest.last)),
@@ -291,23 +305,35 @@ export class Inbox {
     if (this.#linesOf(address).length) this.tell('chat', this.chatOf(address));
   }
 
+  /** What the team wrote of a person is another thing. Also if the chat is not among the ones that were read. */
+  tellCard(id) {
+    this.tell('chat', this.chatOf(this.addressOf(id)));
+  }
+
+  tellLabels() {
+    this.tell('labels', { labels: this.cards.labels() });
+  }
+
   /** The pages are told of the chats that they can have: the ones of a new message, and the ones that were read before. */
   #setLine(line, isTold = this.#lines.has(line.address)) {
     const before = JSON.stringify(this.chatOf(line.address));
     this.#lines.delete(line.address);
     this.#lines.set(line.address, line);
     if (this.#lines.size > MAX_LINES) this.#lines.delete(this.#oldestLine());
-    if (isTold && JSON.stringify(this.chatOf(line.address)) !== before) this.#tellChat(line.address);
+    const chat = this.chatOf(line.address);
+    this.cards.seeName(line.address, chat.name);
+    if (isTold && JSON.stringify(chat) !== before) this.#tellChat(line.address);
   }
 
   /**
    * A line of YapYeti. If it does not say how many are unread, the ones that came while the panel looked, or one. Its last
-   * message can be here before it is seen as new, so `counted` says which one is already in `unread`.
+   * messages can be here before they are seen as new, so `counted` says which ones are already in `unread`: with a count of
+   * YapYeti, all up to its last one, and without it, only that one.
    */
   #setRead(line) {
     const known = this.#lines.get(line.address);
     const isCounted = line.unread ?? !known?.unread;
-    const counted = isCounted ? line.last.id : known?.counted;
+    const counted = isCounted ? { last: line.last, isAll: line.unread !== undefined } : known?.counted;
     this.#setLine({ ...line, unread: line.unread ?? (known?.unread || 1), counted });
   }
 
@@ -321,7 +347,9 @@ export class Inbox {
   #note(row, isNew) {
     const line = this.#lines.get(row.address) ?? { address: row.address, name: row.name, unread: 0 };
     const isLast = !line.last || row.at >= line.last.at || row.id === line.last.id;
-    const isOneMore = isNew && row.id !== line.counted && row.type !== 'reaction' && !row.isMine;
+    const { last, isAll } = line.counted ?? {};
+    const isCounted = last && (row.id === last.id || (isAll && byTime(row, last) > 0));
+    const isOneMore = isNew && !isCounted && row.type !== 'reaction' && !row.isMine;
     const unread = isOneMore ? line.unread + 1 : line.unread;
     this.#setLine({ ...line, unread: isNew && row.isMine ? 0 : unread, last: isLast ? row : line.last }, true);
   }
@@ -368,37 +396,68 @@ export class Inbox {
     return (this.#loading = loading);
   }
 
-  /** The chats after one, which `cursor` names, the newest first. */
-  async list(cursor) {
+  /**
+   * The chats after one, which `cursor` names, the newest first. With a label or a query, only the ones that have it, among
+   * all that the panel knows: the page has only the first ones, and could not find the rest.
+   */
+  async list(asked) {
+    this.#waiting++;
+    try {
+      return await this.#list(asked);
+    } finally {
+      this.#waiting--;
+    }
+  }
+
+  async #list({ cursor, label, query, signal }) {
     const [, time, id] = /^(\d{1,15})\.([\w-]{22})$/.exec(cursor ?? '') ?? [];
-    if (cursor && !id) throw new Refusal(400, 'badRequest');
+    if ((cursor && !id) || query?.length > MAX_QUERY) throw new Refusal(400, 'badRequest');
     const after = id && { at: Number(time), id };
+    const isAsked = label || query ? matcher({ label, query }) : undefined;
     for (;;) {
-      const mains = new Set([...this.#lines.keys()].map((address) => this.people.mainOf(address)));
+      // Of somebody with a card there can be no chat, or only one that is older than all of these.
+      const known = isAsked ? this.cards.addresses() : [];
+      const mains = new Set([...[...this.#lines.keys()].map((address) => this.people.mainOf(address)), ...known]);
       const chats = [...mains]
         .map((address) => this.chatOf(address))
         // One that is older can be here because of a message, and with others before it that nobody has read.
         .filter((chat) => chat.at > this.#from * 1_000 || !this.#from)
+        .filter((chat) => !isAsked || isAsked(chat))
         .filter((chat) => !after || (byTime(after, chat) < 0 && chat.id !== after.id))
         .sort(byTime);
       if (chats.length <= CHATS_PER_PAGE && this.#from) {
         await this.#readMore();
+        signal?.throwIfAborted();
         continue;
       }
       const page = chats.slice(0, CHATS_PER_PAGE);
       const last = page.at(-1);
-      return { chats: page, next: chats.length > page.length ? `${last.at}.${last.id}` : null };
+      return { chats: page, next: chats.length > page.length ? `${last.at ?? 0}.${last.id}` : null };
     }
   }
 
   // ---- a conversation
 
-  /** Whether the person has another address. WhatsApp can be asked for it, so once, and only for a chat that is opened. */
-  async #findOther(address) {
-    if (!isPhone(address) || this.people.otherOf(address) || this.#asked.has(address)) return;
-    this.#asked.add(address);
-    if (this.#asked.size > MAX_IDS) this.#asked.delete(this.#asked.values().next().value);
-    const other = await this.#api.hiddenAddressOf(numberOf(address)).catch(() => undefined);
+  /**
+   * Whether the person has another address. WhatsApp can be asked for it, so once, and only for a chat that is opened.
+   * YapYeti also says that there is none when it could not look, so who has no chat is worth another question: `isAgain`.
+   */
+  async #findOther(address, isAgain = false) {
+    if (!isPhone(address) || this.people.otherOf(address) || (this.#asked.has(address) && !isAgain)) return;
+    if (!this.#asking.has(address)) this.#asking.set(address, this.#askOther(address));
+    await this.#asking.get(address);
+  }
+
+  async #askOther(address) {
+    let other;
+    try {
+      other = await this.#api.hiddenAddressOf(numberOf(address));
+      this.#asked.set(address, Date.now());
+      if (this.#asked.size > MAX_IDS) this.#asked.delete(this.#asked.keys().next().value);
+    } catch {
+      // Without an answer it is asked again the next time: meanwhile the person can have two chats, and two cards.
+    }
+    this.#asking.delete(address);
     if (other) this.#join(this.people.join(address, other), address);
   }
 
@@ -433,11 +492,19 @@ export class Inbox {
     const rows = found.filter(({ at }) => at >= from);
     for (const row of rows) this.#learn(row);
     if (!this.#linesOf(address).length) await this.#readLines(address);
+    const isEmpty = !found.length && !this.#linesOf(address).length;
+    if (isEmpty && Date.now() - this.#asked.get(address) >= ASK_AGAIN_MS) void this.#findOther(address, true);
     return {
       chat: this.chatOf(address),
       messages: rows.map((row) => this.viewOf(row)),
       next: from ? String(from === until ? from - 1 : from) : null,
     };
+  }
+
+  /** Somebody who calls: their other address and their chat, which can be an old one. */
+  async meet(address) {
+    await this.#findOther(address, !this.#linesOf(address).length);
+    if (!this.#linesOf(address).length) await this.#readLines(address).catch(() => undefined);
   }
 
   /** A chat that is not among the ones that were read. */
@@ -452,6 +519,17 @@ export class Inbox {
     const row = await this.#api.message(messageId, signal);
     if (!row || !this.has(id, row.address)) throw new Refusal(404, 'noMessage');
     return row;
+  }
+
+  /** Whether YapYeti has messages with this person. Whoever only called has a card, and no chat to answer in. */
+  async isThere(id) {
+    const address = this.addressOf(id);
+    if (this.#linesOf(address).length) return true;
+    // Their chat can be under the other address, if it was not known until now.
+    await this.#findOther(address, true);
+    const addresses = this.people.addressesOf(address);
+    const parts = await Promise.all(addresses.map((one) => this.#api.messagesOf(one, { size: 1 })));
+    return parts.some(({ read }) => read > 0);
   }
 
   /** Where to write to: the address from which the person wrote the last time, which is the one that is theirs today. */
@@ -508,6 +586,15 @@ export class Inbox {
       file: file && { ...file, canShow: canShow(type), isTooLarge: file.size > MAX_FILE_BYTES },
     };
   }
+}
+
+/** By name or by number. The digits of a name are not looked for in the numbers: “Shop 2” would find all of them. */
+function matcher({ label, query = '' }) {
+  const words = plain(query.trim());
+  const digits = /^[\d\s+().-]+$/.test(query) && query.replace(/\D/g, '');
+  return ({ name = '', number, labels }) =>
+    (!label || labels.includes(label)) &&
+    (!words || plain(name).includes(words) || Boolean(digits && number?.includes(digits)));
 }
 
 const previewOf = ({ type, text, isMine, author }) => ({ type, text: text?.slice(0, MAX_PREVIEW), isMine, author });

@@ -73,7 +73,8 @@ console.log(`Sent: ${sent.key?.id}`);
 ```
 
 Change the number for one that you can look at. A new account can write to three people a day who have not written to it:
-[Send limits](../../docs/send-limits.md) explains it.
+[Send limits](../../docs/send-limits.md) explains it. WhatsApp has limits of its own, and `yapyeti.settings.getAccountLimits`
+tells what it says about them: see [When WhatsApp limits an account](../../docs/account-limits.md).
 
 To send a file, give its public address or its content in base64: `messages.sendMedia('support', { number, mediatype: 'image',
 media: 'https://example.com/photo.jpg' })`.
@@ -135,6 +136,8 @@ If your program is on your own network, or on the same computer, nothing arrives
   checks nothing: close that URL in another way.
 
 An event can arrive twice: `data.key.id` tells whether you already have that message.
+With `GROUP_JOIN_REQUEST` in `events` you also get `group.join.request`, when somebody asks to join a group, and
+`yapyeti.groups.updateJoinRequests` admits or rejects them: see [Requests to join a group](../../docs/join-requests.md).
 [Webhook delivery](../../docs/webhook-delivery.md) has the rest.
 
 It reads events of up to 64 MB, because files can come inside, and that takes several times as much memory. If yours only bring
@@ -190,8 +193,9 @@ With `false`, nothing says so, which is not a proof: a program that repeats a se
 
 ## What it does by itself
 
-- **It never repeats a send or a call by itself.** It only repeats what reads, up to two times, if the connection fails or
-  the server answers `429`, `502`, `503` or `504`.
+- **It never repeats a send or a call that may have been done.** It repeats what reads, up to two times, if the connection
+  fails or the server answers `429`, `502`, `503` or `504`. Anything else, only if the server says that it was not ready and
+  did nothing: a `503` with `nothingSent: true` and `Retry-After`.
 - **A call ends in 90 seconds at most**, with its repeats. The server can hold a message for almost a minute until its turn comes,
   and hanging up cancels it.
 - **The key does not show** in the errors, nor when you print the client. The client writes nothing in the log.
@@ -202,7 +206,7 @@ With `false`, nothing says so, which is not a proof: a program that repeats a se
 | Option of `new YapYeti` | By default | |
 |---|---|---|
 | `timeoutMs` | `90000` | The longest that a call can take |
-| `maxRetries` | `2` | Repeats of what only reads |
+| `maxRetries` | `2` | Repeats of what only reads, or was not started. With `0`, none |
 | `maxAnswerBytes` | 64 MB | The largest answer that is read. A long recording or a large file needs more |
 | `allowHttp` | `false` | Accept `http://` to another computer |
 | `fetch` | The one of the system | Another one, to go through a proxy or to add headers. It has to obey `signal` |

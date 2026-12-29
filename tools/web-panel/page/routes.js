@@ -17,7 +17,8 @@ export function startAgain() {
 }
 
 function show(place) {
-  Object.assign(state, { isMenuOpen: false, problem: null, view: place.view, pane: place.pane });
+  const { view, pane } = place;
+  Object.assign(state, { isMenuOpen: false, isChoosingLabel: false, labelEdit: null, problem: null, view, pane });
   openConversation(place.openId);
   update();
 }

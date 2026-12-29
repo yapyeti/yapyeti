@@ -414,6 +414,29 @@ describe('a conversation of the panel', () => {
     expect(await unread()).toEqual({ Ana: 3, Bea: 1 });
   }, 30_000);
 
+  it('two messages in a row of a new chat, which YapYeti has counted before the panel sees them as new, are two', async () => {
+    await start();
+    await ana.open();
+    const before = api.usual('findMessages', { where: {}, page: 1, offset: 100 });
+    api.answers.findMessages = () => before;
+    api.unread = { [ANA]: 2 };
+    api.add({ conversation: 'one' });
+    api.add({ conversation: 'two' });
+    const unread = async () => (await ana.get('chats')).chats[0].unread;
+    expect(await unread()).toBe(2);
+
+    api.answers = {};
+    await ana.event('message', ({ message }) => message.text === 'two');
+    expect(await unread()).toBe(2);
+    expect(ana.of('chat').map((chat) => chat.unread)).not.toContain(3);
+
+    // One that comes after what YapYeti counted is one more.
+    api.answers.findChats = () => ({ status: 503 });
+    api.add({ conversation: 'three' });
+    await ana.event('message', ({ message }) => message.text === 'three');
+    expect(await unread()).toBe(3);
+  }, 30_000);
+
   it('says who writes in a group, and marks as read with that person', async () => {
     api.add(
       { conversation: 'hello, everybody' },
@@ -601,6 +624,21 @@ describe('sending from the panel', () => {
     const ended = await ana.event('send');
     expect(ended).toMatchObject({ state: 'notSent', error, text: 'hi' });
     if (status === 429) expect(ended.retryAt - Date.now()).toBeGreaterThan(20_000);
+  });
+
+  it('sends once what YapYeti refused while it was starting, and says that it did not leave if it goes on', async () => {
+    const message = ['The "shop" instance is not connected yet, and nothing was done', { nothingSent: true }];
+    const starting = { status: 503, body: { response: { message } }, headers: { 'retry-after': '1' } };
+    let refusals = 1;
+    api.answers.sendText = (body) => (refusals-- > 0 ? starting : api.usual('sendText', body));
+    await send(ana, chat, 'one', 'hi');
+    expect(await ana.event('send')).toMatchObject({ state: 'sent' });
+    expect(api.asked('sendText')).toHaveLength(2);
+    expect(api.messages.filter(({ message }) => message.conversation === 'hi')).toHaveLength(1);
+
+    refusals = Infinity;
+    await send(ana, chat, 'two', 'hi');
+    expect(await ana.event('send', ({ state }) => state === 'notSent')).toMatchObject({ error: 'whatsappFailed' });
   });
 
   it('a doubt about whether it left is never told as sure', async () => {

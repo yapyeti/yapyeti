@@ -1,9 +1,22 @@
 // Loads the chats and the open conversation. An answer can be from a moment before the events that came while it was on its
 // way, so those are kept, and applied again over it.
 import { askJson } from './api.js';
-import { changes, chatsWithMine, keepNames, moveDraft, takeSends, viewOfSend } from './changes.js';
+import {
+  changes,
+  chatsWithMine,
+  isClash,
+  isWritten,
+  keepNames,
+  knownChat,
+  moveDraft,
+  moveNotes,
+  seeMissing,
+  takeNotes,
+  takeSends,
+  viewOfSend,
+} from './changes.js';
 import { say } from './dom.js';
-import { isChatSeen, state, t, updateSoon } from './store.js';
+import { isChatSeen, openChat, state, t, updateSoon } from './store.js';
 import { nameOf, summary } from './words.js';
 
 const MOST_CHATS = 1_000;
@@ -14,7 +27,15 @@ const TRY_AGAIN_S = [5, 10, 20, 30];
 /** They go away by themselves, so it is asked again. */
 const PASSING = ['noNetwork', 'busy', 'tooManyRequests', 'unreachable', 'failed'];
 
-const ALL = ['crown', 'filters', 'rows', 'head', 'log', 'compose', 'empty', 'notices'];
+const ALL = ['crown', 'filters', 'rows', 'head', 'log', 'compose', 'card', 'empty', 'notices', 'page'];
+/** What each event can change on the screen, besides the list. */
+const PARTS = {
+  chat: ['head', 'log', 'compose', 'card'],
+  note: ['card'],
+  forgotten: ['card'],
+  labels: ['card', 'page'],
+  joined: ALL,
+};
 
 // ---- the events, also over what loads
 
@@ -28,9 +49,35 @@ export function apply(type, data) {
   const isNew = type === 'message' && conversation?.id === data.chatId && isNewIn(conversation, data.message);
   changes[type](data);
   if (isNew && conversation.isLoaded) announce(conversation, data.message);
-  if (type === 'joined' && state.conversation?.id === data.chatId) void loadConversation();
+  if (type === 'joined' && state.conversation?.id === data.chatId) {
+    void loadConversation();
+    void loadCard();
+  }
+  if (type === 'labels') checkLabel();
+  if (type === 'note') tellClash(data.note);
   if (type === 'send' && ['notSent', 'unknown'].includes(data.state) && !state.chats.has(data.chatId)) lookSoon();
-  updateSoon('filters', 'rows', 'empty', ...(type === 'chat' ? ['head', 'log'] : ['log', 'compose']));
+  show(type);
+}
+const show = (type) => updateSoon('filters', 'rows', 'empty', ...(PARTS[type] ?? ['log', 'compose']));
+
+/** The answer to what this person did, as the event that the rest get. One that came before can be newer, so it goes over. */
+export async function take(type, asking) {
+  const isPut = await over(asking, (data) => {
+    if (!data) return;
+    changes[type](data);
+    if (type === 'note') tellClash(data.note);
+  });
+  show(type);
+  return isPut;
+}
+
+/** Whoever is writing does not look at what changes above. */
+function tellClash(note) {
+  const edit = state.edits.get(note.id);
+  if (!edit || edit.chatId !== state.card?.id) return;
+  const { card: texts } = t();
+  if (edit.isGone) say(texts.gone);
+  else if (isClash(edit, note)) say(texts.clash(note.changedBy ?? note.by));
 }
 
 /** An event also comes when a message is edited, deleted or read, and for old ones that came late. */
@@ -48,16 +95,17 @@ function announce(conversation, message) {
   say(t().chat.newMessage(nameOf(who), summary(message).slice(0, 300)));
 }
 
-/** Runs a question, puts its answer, and then what came meanwhile. */
+/** Runs a question, puts its answer, and then what came meanwhile. @returns whether it was put */
 async function over(asking, put) {
   const { session } = state;
   loading++;
   const from = late.length;
   try {
     const found = await asking();
-    if (state.session !== session) return;
+    if (state.session !== session) return false;
     put(found);
     for (const [type, data] of late.slice(from)) changes[type](data);
+    return true;
   } finally {
     if (!--loading) late.length = 0;
   }
@@ -80,7 +128,7 @@ export async function loadAll() {
   isRunning = true;
   const { session } = state;
   try {
-    await Promise.all([loadChats(), loadConversation()]);
+    await Promise.all([loadChats(), loadConversation(), loadCard(), loadLabels(), search(sizeOf(state.found))]);
     if (state.session === session) await loadSends();
     tries = 0;
   } catch (error) {
@@ -94,23 +142,31 @@ export async function loadAll() {
   await loadAll();
 }
 
+const sizeOf = (list) => Math.min(list?.chats.size ?? 0, MOST_CHATS);
+
 /** As many chats as there were, so that nobody loses their place, and all at once. */
+async function pagesOf(ask, most) {
+  let page = await ask();
+  const { chats } = page;
+  while (page.next && chats.length < most) {
+    page = await ask(page.next);
+    chats.push(...page.chats);
+  }
+  return { chats, next: page.next };
+}
+
+const askChats = (after) => askJson(after ? `chats?after=${encodeURIComponent(after)}` : 'chats');
+
 async function loadChats() {
-  const wanted = Math.min(state.chats.size, MOST_CHATS);
+  const most = sizeOf(state);
   try {
     await over(
-      async () => {
-        let page = await askJson('chats');
-        const { chats } = page;
-        while (page.next && chats.length < wanted) {
-          page = await askJson(`chats?after=${encodeURIComponent(page.next)}`);
-          chats.push(...page.chats);
-        }
-        return { chats, next: page.next };
-      },
+      () => pagesOf(askChats, most),
       ({ chats, next }) => {
         keepNames();
         state.chats = new Map(chats.map((chat) => [chat.id, chat]));
+        // The ones of before can have other ids now, and they are being asked for again.
+        if (state.found && !state.found.isLoaded) state.found.chats = new Map();
         Object.assign(state, { nextChats: next, areChatsLoaded: true, chatsProblem: null, moreChats: null });
       },
     );
@@ -128,7 +184,7 @@ export async function loadMoreChats() {
   updateSoon('rows');
   try {
     await over(
-      () => askJson(`chats?after=${encodeURIComponent(state.nextChats)}`),
+      () => askChats(state.nextChats),
       ({ chats, next }) => {
         for (const chat of chats) state.chats.set(chat.id, chat);
         Object.assign(state, { nextChats: next, moreChats: null });
@@ -138,6 +194,147 @@ export async function loadMoreChats() {
     state.moreChats = error.code;
   }
   updateSoon('filters', 'rows');
+}
+
+// ---- to find somebody
+
+const TYPING_MS = 250;
+let stopSearch;
+let nextSearch;
+
+const find = (body, signal) => askJson('search', { method: 'POST', body, signal });
+const findWanted = (after, signal) => {
+  const { label, query } = state;
+  return find({ label: label ?? undefined, query: query.trim() || undefined, after }, signal);
+};
+
+/** While somebody types, not with each letter. What the page has already is seen at once. */
+export function searchSoon() {
+  startSearch();
+  if (state.found) nextSearch = setTimeout(search, TYPING_MS);
+}
+
+/** What was found before stays until the answer: the list shows only what matches. */
+function startSearch() {
+  clearTimeout(nextSearch);
+  stopSearch?.abort();
+  const isAsked = state.label || state.query.trim();
+  const chats = state.found?.chats ?? new Map();
+  state.found = isAsked ? { chats, next: null, isLoaded: false, problem: null, more: null } : null;
+}
+
+/** By label, name or number, among all the chats that the service knows. */
+export async function search(most = 0) {
+  startSearch();
+  updateSoon('rows');
+  const { found } = state;
+  if (!found) return;
+  const stop = new AbortController();
+  stopSearch = stop;
+  try {
+    await over(
+      () => pagesOf((after) => findWanted(after, stop.signal), most),
+      ({ chats, next }) => {
+        if (state.found !== found) return;
+        Object.assign(found, { chats: new Map(chats.map((chat) => [chat.id, chat])), next, isLoaded: true });
+      },
+    );
+  } catch (error) {
+    if (error.code !== 'gone') found.problem = error.code;
+  }
+  updateSoon('rows');
+}
+
+export async function loadMoreFound() {
+  const { found } = state;
+  if (found.more === 'loading' || !found.next) return;
+  found.more = 'loading';
+  updateSoon('rows');
+  try {
+    await over(
+      () => findWanted(found.next),
+      ({ chats, next }) => {
+        for (const chat of chats) found.chats.set(chat.id, chat);
+        Object.assign(found, { next, more: null });
+      },
+    );
+  } catch (error) {
+    found.more = error.code;
+  }
+  updateSoon('rows');
+}
+
+/** The label that somebody looks for can be deleted by another person. */
+function checkLabel() {
+  if (!state.label || state.labels.some(({ id }) => id === state.label)) return;
+  state.label = null;
+  void search();
+}
+
+// ---- the labels, and the card of who is in the open chat
+
+export const loadLabels = () =>
+  over(
+    () => askJson('labels'),
+    (found) => {
+      changes.labels(found);
+      checkLabel();
+    },
+  );
+
+let stopCard;
+
+const emptyCard = (id) => ({ id, notes: new Map(), next: null, isLoaded: false, problem: null });
+
+/** As many notes as there were, so that nobody loses their place. */
+export async function loadCard() {
+  const { card } = state;
+  stopCard?.abort();
+  // The page says of a group that it has none.
+  if (!card || openChat()?.isGroup) return;
+  const stop = new AbortController();
+  stopCard = stop;
+  card.problem = null;
+  try {
+    const isTaken = await over(
+      async () => {
+        const ask = (query = '') => askJson(`chats/${card.id}/card${query}`, { signal: stop.signal });
+        const first = await ask();
+        let { notes, next } = first;
+        for (let page = 1; next && notes.length < card.notes.size && page < MOST_PAGES; page++) {
+          const older = await ask(`?before=${next}`);
+          notes = [...notes, ...older.notes];
+          next = older.next;
+        }
+        return { ...first, notes, next };
+      },
+      (found) => takeNotes(card, found),
+    );
+    if (isTaken) seeMissing(card);
+  } catch (error) {
+    // Of a chat that was not in the list, only the service knew that it is a group.
+    if (error.code !== 'gone' && error.code !== 'onlyPeople') card.problem = error.code;
+  }
+  updateSoon('card');
+}
+
+export async function loadOlderNotes() {
+  const { card } = state;
+  if (!card?.next || card.older === 'loading') return;
+  card.older = 'loading';
+  updateSoon('card');
+  try {
+    await over(
+      () => askJson(`chats/${card.id}/card?before=${card.next}`),
+      ({ notes, next }) => {
+        for (const note of notes) card.notes.set(note.id, note);
+        Object.assign(card, { next, older: null });
+      },
+    );
+  } catch (error) {
+    card.older = error.code;
+  }
+  updateSoon('card');
 }
 
 // ---- the sends of every chat
@@ -230,9 +427,12 @@ export function openConversation(id) {
   stopLoading?.abort();
   state.openId = id;
   state.conversation = id
-    ? { id, chat: state.chats.get(id), messages: new Map(), next: null, isLoaded: false, problem: null }
+    ? { id, chat: knownChat(id), messages: new Map(), next: null, isLoaded: false, problem: null }
     : null;
-  if (id) void loadConversation();
+  state.card = id ? emptyCard(id) : null;
+  if (!id) return;
+  void loadConversation();
+  void loadCard();
 }
 
 /** From the newest message back to the ones that are on the screen, all at once. */
@@ -300,10 +500,14 @@ export async function loadOlder() {
 /** To the chat with the same number, and to no other one: with a name alone it could go to somebody else. */
 async function moveTo(oldId) {
   const { name, number } = state.names.get(oldId) ?? {};
-  const chat = number && [...state.chats.values()].find((one) => one.number === number);
+  const hasNumber = (one) => one.number === number;
+  // Somebody of long ago is not among the loaded ones.
+  const chat =
+    number && ([...state.chats.values()].find(hasNumber) ?? (await find({ query: number })).chats.find(hasNumber));
   const sends = [...state.sends.values()].filter(({ chatId }) => chatId === oldId);
   if (chat) {
     moveDraft(oldId, chat.id);
+    moveNotes(oldId, chat.id);
     // The service forgot the ones that it had. One that was on its way can be among the messages.
     for (const send of sends)
       state.sends.set(send.id, { ...send, chatId: chat.id, isLocal: send.isLocal || send.state !== 'sending' });
@@ -321,6 +525,11 @@ function giveBack(id, name, sends) {
   const text = state.drafts.get(id);
   if (text) state.lost.push({ kind: 'lostDraft', name, text });
   state.drafts.delete(id);
+  const mine = [...state.edits].filter(([, edit]) => edit.chatId === id);
+  const notes = [state.newNotes.get(id), ...mine.map(([, edit]) => edit).filter(isWritten)].filter(Boolean);
+  for (const note of notes) state.lost.push({ kind: 'lostNote', name, text: note.text });
+  state.newNotes.delete(id);
+  for (const [noteId] of mine) state.edits.delete(noteId);
   for (const send of sends) {
     const { state: how, isAgain } = viewOfSend(send);
     state.sends.delete(send.id);

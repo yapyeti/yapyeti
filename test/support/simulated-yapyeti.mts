@@ -51,6 +51,13 @@ export async function startYapYeti() {
     requests: [] as { route: string; key: string; body: any; query: URLSearchParams }[],
     /** Instead of the usual answer, by route. */
     answers: {} as Record<string, (body: any) => Answer | Promise<Answer>>,
+    /** Who can be called, as the settings of the voice say. Without `instanceCanChange`, it is a YapYeti from before. */
+    limits: {
+      allowedDestinations: [] as string[],
+      maxConcurrentCalls: 1,
+      instanceCanChange: false as boolean | undefined,
+      instanceMaxConcurrentCalls: 1 as number | undefined,
+    },
     link: { base64: '', pairingCode: null as string | null },
   };
 
@@ -65,6 +72,14 @@ export async function startYapYeti() {
       (key?.fromMe === undefined || message.key.fromMe === key.fromMe) &&
       (!messageTimestamp?.gte || !messageTimestamp.lte || at <= Date.parse(messageTimestamp.lte))
     );
+  };
+
+  const voice = (): Answer => {
+    const connector = { source: 'instance', url: 'wss://voice.example.test/', tokenSet: true };
+    return {
+      status: 200,
+      body: { enabled: true, connected: true, settings: { connector, limits: state.limits }, calls: [] },
+    };
   };
 
   const routes: Record<string, (body: any, query: URLSearchParams) => Answer> = {
@@ -127,6 +142,19 @@ export async function startYapYeti() {
       if (state.connection === 'open')
         return { status: 200, body: { instance: { instanceName: INSTANCE, state: 'open' } } };
       return { status: 200, body: { ...state.link, code: 'code of the qr', count: 1 } };
+    },
+    status: voice,
+    limits: ({ add = [], remove = [], maxConcurrentCalls }) => {
+      const { limits } = state;
+      const refuse = (status: number, why: string) => ({ status, body: { response: { message: [why] } } });
+      if (!limits.instanceCanChange) return refuse(403, 'instanceCanChange: only with the global key');
+      if (maxConcurrentCalls > limits.instanceMaxConcurrentCalls)
+        return refuse(403, 'maxConcurrentCalls: it cannot go over the most');
+      const kept = limits.allowedDestinations.filter((entry) => !remove.includes(entry));
+      const all = [...new Set<string>([...kept, ...add])];
+      if (all.length > 1_000) return refuse(400, 'allowedDestinations: there is room for 1000 entries');
+      Object.assign(limits, { allowedDestinations: all, ...(maxConcurrentCalls && { maxConcurrentCalls }) });
+      return voice();
     },
     restart: () => ({ status: 200, body: { instance: { state: 'connecting' } } }),
     logout: () => ({ status: 200, body: { status: 'SUCCESS' } }),

@@ -43,6 +43,16 @@ export type Area = {
   routes: Record<string, Description>;
 };
 
+/** The answers of the requests to join, the same in groups and in communities. */
+export const joinRequestTexts = {
+  waiting:
+    'Who is waiting to be approved. `jid` is the address to answer them with, `phone_number` their phone, when WhatsApp says it, and `request_method` how they came: `invite_link`, `non_admin_add` or `linked_group_join`. To know at once when somebody asks, use the event `GROUP_JOIN_REQUEST`.',
+  order:
+    'Use the `participant` of the event `GROUP_JOIN_REQUEST`, the `jid` of the list of requests, or a phone. It is sent once and never repeated. **The answer is `201` also when WhatsApp refuses somebody**: look at `allDone`, or at `done` for each person.',
+  outcome:
+    'One result per person. `done` is `true` when it is so: with `approve`, the person is in, also if they already were (`409`). `false`: it refused, and `reason` says why. `null`: it did not say, so read the requests again before repeating it. `status` is `"200"`, the code of WhatsApp or `"unknown"`.',
+};
+
 /** What the routes that ask WhatsApp for something answer when the failure is there. */
 export const whatsappErrors = {
   502: 'WhatsApp failed.',
@@ -56,6 +66,8 @@ export const examples = {
   phone: PHONE,
   otherPhone: '15550100002',
   person: `${PHONE}@s.whatsapp.net`,
+  /** The private id of the same person. */
+  personLid: '100000000000002@lid',
   group: '120363000000000002@g.us',
   community: '120363000000000001@g.us',
   channel: '120363000000000003@newsletter',

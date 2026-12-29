@@ -86,6 +86,8 @@ export interface InstancesCreateData {
       | 'GROUPS_UPSERT'
       | 'GROUPS_UPDATE'
       | 'GROUP_PARTICIPANTS_UPDATE'
+      | 'GROUP_JOIN_REQUEST'
+      | 'ACCOUNT_LIMITS_UPDATE'
       | 'CONNECTION_UPDATE'
       | 'LABELS_EDIT'
       | 'LABELS_ASSOCIATION'
@@ -126,6 +128,8 @@ export interface InstancesCreateData {
       | 'GROUPS_UPSERT'
       | 'GROUPS_UPDATE'
       | 'GROUP_PARTICIPANTS_UPDATE'
+      | 'GROUP_JOIN_REQUEST'
+      | 'ACCOUNT_LIMITS_UPDATE'
       | 'CONNECTION_UPDATE'
       | 'LABELS_EDIT'
       | 'LABELS_ASSOCIATION'
@@ -166,6 +170,8 @@ export interface InstancesCreateData {
       | 'GROUPS_UPSERT'
       | 'GROUPS_UPDATE'
       | 'GROUP_PARTICIPANTS_UPDATE'
+      | 'GROUP_JOIN_REQUEST'
+      | 'ACCOUNT_LIMITS_UPDATE'
       | 'CONNECTION_UPDATE'
       | 'LABELS_EDIT'
       | 'LABELS_ASSOCIATION'
@@ -206,6 +212,8 @@ export interface InstancesCreateData {
       | 'GROUPS_UPSERT'
       | 'GROUPS_UPDATE'
       | 'GROUP_PARTICIPANTS_UPDATE'
+      | 'GROUP_JOIN_REQUEST'
+      | 'ACCOUNT_LIMITS_UPDATE'
       | 'CONNECTION_UPDATE'
       | 'LABELS_EDIT'
       | 'LABELS_ASSOCIATION'
@@ -246,6 +254,8 @@ export interface InstancesCreateData {
       | 'GROUPS_UPSERT'
       | 'GROUPS_UPDATE'
       | 'GROUP_PARTICIPANTS_UPDATE'
+      | 'GROUP_JOIN_REQUEST'
+      | 'ACCOUNT_LIMITS_UPDATE'
       | 'CONNECTION_UPDATE'
       | 'LABELS_EDIT'
       | 'LABELS_ASSOCIATION'
@@ -286,6 +296,8 @@ export interface InstancesCreateData {
       | 'GROUPS_UPSERT'
       | 'GROUPS_UPDATE'
       | 'GROUP_PARTICIPANTS_UPDATE'
+      | 'GROUP_JOIN_REQUEST'
+      | 'ACCOUNT_LIMITS_UPDATE'
       | 'CONNECTION_UPDATE'
       | 'LABELS_EDIT'
       | 'LABELS_ASSOCIATION'
@@ -1837,6 +1849,8 @@ export interface CallsStatusAnswer {
       transferDestinations?: unknown[] | null;
       maxTransfersPerDay?: number | null;
       maxTransfersPerCaller?: number | null;
+      instanceCanChange?: boolean | null;
+      instanceMaxConcurrentCalls?: number | null;
       [field: string]: unknown;
     } | null;
     [field: string]: unknown;
@@ -1957,6 +1971,10 @@ export interface CallsSettingsData {
     maxTransfersPerDay?: number;
     /** Transfers of calls with the same person in 24 hours. */
     maxTransfersPerCaller?: number;
+    /** Whether the key of the instance can change `allowedDestinations` and `maxConcurrentCalls`. Only the global key can say so. */
+    instanceCanChange?: boolean;
+    /** The most that the key of the instance can set `maxConcurrentCalls` to. If it is not sent when the instance is allowed, it is what there is then. With the global key, to lower it also lowers `maxConcurrentCalls`, and a `maxConcurrentCalls` below it becomes the most. */
+    instanceMaxConcurrentCalls?: number;
   };
 }
 
@@ -1986,6 +2004,58 @@ export interface CallsSettingsAnswer {
       transferDestinations?: unknown[] | null;
       maxTransfersPerDay?: number | null;
       maxTransfersPerCaller?: number | null;
+      instanceCanChange?: boolean | null;
+      instanceMaxConcurrentCalls?: number | null;
+      [field: string]: unknown;
+    } | null;
+    [field: string]: unknown;
+  } | null;
+  bridgeConfigured?: boolean | null;
+  callsLastDay?: {
+    placed?: number | null;
+    answered?: number | null;
+    transferred?: number | null;
+    [field: string]: unknown;
+  } | null;
+  calls?: unknown[] | null;
+  [field: string]: unknown;
+}
+
+export interface CallsLimitsData {
+  add?: string[];
+  remove?: string[];
+  /** Calls at the same time. */
+  maxConcurrentCalls?: number;
+}
+
+export interface CallsLimitsAnswer {
+  enabled?: boolean | null;
+  connected?: boolean | null;
+  settings?: {
+    autoAnswer?: boolean | null;
+    autoAnswerMode?: string | null;
+    autoAnswerNumberCount?: number | null;
+    autoAnswerDelayMs?: number | null;
+    record?: boolean | null;
+    audio?: boolean | null;
+    bridge?: boolean | null;
+    connector?: {
+      source?: string | null;
+      sharePeer?: boolean | null;
+      [field: string]: unknown;
+    } | null;
+    limits?: {
+      allowedDestinations?: string[] | null;
+      maxConcurrentCalls?: number | null;
+      maxCallsPerDay?: number | null;
+      maxAnswersPerDay?: number | null;
+      maxAnswersPerCaller?: number | null;
+      maxCallSeconds?: number | null;
+      transferDestinations?: unknown[] | null;
+      maxTransfersPerDay?: number | null;
+      maxTransfersPerCaller?: number | null;
+      instanceCanChange?: boolean | null;
+      instanceMaxConcurrentCalls?: number | null;
       [field: string]: unknown;
     } | null;
     [field: string]: unknown;
@@ -2954,7 +3024,9 @@ export interface GroupsJoinRequestsData {
 export interface GroupsJoinRequestsAnswer {
   requests?: Array<{
     jid?: string | null;
+    phone_number?: string | null;
     request_method?: string | null;
+    request_time?: string | null;
     [field: string]: unknown;
   }> | null;
   [field: string]: unknown;
@@ -2969,11 +3041,55 @@ export interface GroupsUpdateJoinRequestsData {
 }
 
 export interface GroupsUpdateJoinRequestsAnswer {
+  allDone?: boolean | null;
   participants?: Array<{
-    status?: string | null;
     jid?: string | null;
+    lid?: string | null;
+    phoneNumber?: string | null;
+    status?: string | null;
+    done?: boolean | null;
+    reason?: string | null;
     [field: string]: unknown;
   }> | null;
+  [field: string]: unknown;
+}
+
+export interface GroupsGetJoinRulesAnswer {
+  enabled?: boolean | null;
+  perDay?: unknown;
+  secondsBetween?: number | null;
+  rules?: unknown[] | null;
+  stopped?: unknown;
+  lastDay?: unknown[] | null;
+  [field: string]: unknown;
+}
+
+export interface GroupsSetJoinRulesData {
+  enabled?: boolean;
+  /** "perDay" must be from 1 to 100 */
+  perDay?: number;
+  /** "secondsBetween" must be from 5 to 3600 */
+  secondsBetween?: number;
+  rules?: Array<{
+    /** "groupJid" must look like "120363000000000000@g.us" */
+    groupJid: string;
+    phones?: string[];
+    phonePrefixes?: string[];
+  }>;
+}
+
+export interface GroupsSetJoinRulesAnswer {
+  enabled?: boolean | null;
+  perDay?: number | null;
+  secondsBetween?: number | null;
+  rules?: Array<{
+    phones?: string[] | null;
+    groupJid?: string | null;
+    phonePrefixes?: string[] | null;
+    [field: string]: unknown;
+  }> | null;
+  stopped?: unknown;
+  lastDay?: unknown[] | null;
   [field: string]: unknown;
 }
 
@@ -3132,7 +3248,9 @@ export interface CommunitiesJoinRequestsData {
 export interface CommunitiesJoinRequestsAnswer {
   requests?: Array<{
     jid?: string | null;
+    phone_number?: string | null;
     request_method?: string | null;
+    request_time?: string | null;
     [field: string]: unknown;
   }> | null;
   [field: string]: unknown;
@@ -3315,9 +3433,14 @@ export interface CommunitiesUpdateJoinRequestsData {
 }
 
 export interface CommunitiesUpdateJoinRequestsAnswer {
+  allDone?: boolean | null;
   participants?: Array<{
-    status?: string | null;
     jid?: string | null;
+    lid?: string | null;
+    phoneNumber?: string | null;
+    status?: string | null;
+    done?: boolean | null;
+    reason?: string | null;
     [field: string]: unknown;
   }> | null;
   [field: string]: unknown;
@@ -3612,6 +3735,8 @@ export interface SettingsSetSendLimitsData {
     gapMaxMs?: number;
     maxQueueMs?: number;
   };
+  /** Refuse with 429 what goes to people who have not written before, while WhatsApp says that the account cannot write to them. */
+  stopNewChats?: boolean;
 }
 
 export interface SettingsSetSendLimitsAnswer {
@@ -3623,6 +3748,28 @@ export interface SettingsSetSendLimitsAnswer {
     [field: string]: unknown;
   } | null;
   sendStop?: unknown;
+  [field: string]: unknown;
+}
+
+export interface SettingsGetAccountLimitsAnswer {
+  restriction?: {
+    status?: string | null;
+    type?: string | null;
+    endsAt?: string | null;
+    checkedAt?: string | null;
+    reason?: unknown;
+    [field: string]: unknown;
+  } | null;
+  newChats?: {
+    status?: string | null;
+    limit?: number | null;
+    used?: number | null;
+    left?: number | null;
+    renewsAt?: string | null;
+    checkedAt?: string | null;
+    reason?: unknown;
+    [field: string]: unknown;
+  } | null;
   [field: string]: unknown;
 }
 
@@ -3959,6 +4106,8 @@ export interface EventsSetWebhookData {
       | 'GROUPS_UPSERT'
       | 'GROUPS_UPDATE'
       | 'GROUP_PARTICIPANTS_UPDATE'
+      | 'GROUP_JOIN_REQUEST'
+      | 'ACCOUNT_LIMITS_UPDATE'
       | 'CONNECTION_UPDATE'
       | 'LABELS_EDIT'
       | 'LABELS_ASSOCIATION'
@@ -4029,6 +4178,8 @@ export interface EventsSetWebsocketData {
       | 'GROUPS_UPSERT'
       | 'GROUPS_UPDATE'
       | 'GROUP_PARTICIPANTS_UPDATE'
+      | 'GROUP_JOIN_REQUEST'
+      | 'ACCOUNT_LIMITS_UPDATE'
       | 'CONNECTION_UPDATE'
       | 'LABELS_EDIT'
       | 'LABELS_ASSOCIATION'
@@ -4096,6 +4247,8 @@ export interface EventsSetRabbitmqData {
       | 'GROUPS_UPSERT'
       | 'GROUPS_UPDATE'
       | 'GROUP_PARTICIPANTS_UPDATE'
+      | 'GROUP_JOIN_REQUEST'
+      | 'ACCOUNT_LIMITS_UPDATE'
       | 'CONNECTION_UPDATE'
       | 'LABELS_EDIT'
       | 'LABELS_ASSOCIATION'
@@ -4142,6 +4295,8 @@ export interface EventsSetNatsData {
       | 'GROUPS_UPSERT'
       | 'GROUPS_UPDATE'
       | 'GROUP_PARTICIPANTS_UPDATE'
+      | 'GROUP_JOIN_REQUEST'
+      | 'ACCOUNT_LIMITS_UPDATE'
       | 'CONNECTION_UPDATE'
       | 'LABELS_EDIT'
       | 'LABELS_ASSOCIATION'
@@ -4193,6 +4348,8 @@ export interface EventsSetPusherData {
       | 'GROUPS_UPSERT'
       | 'GROUPS_UPDATE'
       | 'GROUP_PARTICIPANTS_UPDATE'
+      | 'GROUP_JOIN_REQUEST'
+      | 'ACCOUNT_LIMITS_UPDATE'
       | 'CONNECTION_UPDATE'
       | 'LABELS_EDIT'
       | 'LABELS_ASSOCIATION'
@@ -4252,6 +4409,8 @@ export interface EventsSetSqsData {
       | 'GROUPS_UPSERT'
       | 'GROUPS_UPDATE'
       | 'GROUP_PARTICIPANTS_UPDATE'
+      | 'GROUP_JOIN_REQUEST'
+      | 'ACCOUNT_LIMITS_UPDATE'
       | 'CONNECTION_UPDATE'
       | 'LABELS_EDIT'
       | 'LABELS_ASSOCIATION'
@@ -4298,6 +4457,8 @@ export interface EventsSetKafkaData {
       | 'GROUPS_UPSERT'
       | 'GROUPS_UPDATE'
       | 'GROUP_PARTICIPANTS_UPDATE'
+      | 'GROUP_JOIN_REQUEST'
+      | 'ACCOUNT_LIMITS_UPDATE'
       | 'CONNECTION_UPDATE'
       | 'LABELS_EDIT'
       | 'LABELS_ASSOCIATION'
@@ -7170,7 +7331,7 @@ export interface Api {
     /**
      * Change the voice settings.
      *
-     * Only changes the fields you send. `limits` can only be changed with the global key: `{ "limits": { "allowedDestinations": ["1555*"] } }` lets the instance call the numbers that begin with 1555. Recording keeps the voices of people: check that you may do it.
+     * Only changes the fields you send. `limits` can only be changed with the global key: `{ "limits": { "allowedDestinations": ["1555*"] } }` lets the instance call the numbers that begin with 1555. With `{ "limits": { "instanceCanChange": true } }`, the key of the instance can then change who can be called and how many calls there are at the same time, in `POST /voip/limits/{instanceName}`. Recording keeps the voices of people: check that you may do it.
      *
      * **Where it works:** WhatsApp Web instances only.
      *
@@ -7181,6 +7342,20 @@ export interface Api {
      * @returns The settings as they are now, and the calls. The audio and the token are never shown.
      */
     settings(instanceName: string, data?: CallsSettingsData, options?: RequestOptions): Promise<CallsSettingsAnswer>;
+    /**
+     * Change who can be called, with the key of the instance.
+     *
+     * Only if the global key allowed it, with `limits.instanceCanChange` in `POST /voip/settings/{instanceName}`. `add` and `remove` change `allowedDestinations` one by one, and leave the rest of the list as it is. **`{ "add": ["*"] }` lets the instance call anyone**, and `{ "remove": ["*"] }` goes back to the list, which is kept meanwhile. `maxConcurrentCalls` cannot go over `instanceMaxConcurrentCalls`. The change counts from the next call.
+     *
+     * **Where it works:** WhatsApp Web instances only.
+     *
+     * **Who can call it:** With the key of the instance or the global key.
+     *
+     * `POST /voip/limits/{instanceName}`
+     *
+     * @returns The settings as they are now, and the calls.
+     */
+    limits(instanceName: string, data?: CallsLimitsData, options?: RequestOptions): Promise<CallsLimitsAnswer>;
   };
   readonly chats: {
     /**
@@ -7983,7 +8158,7 @@ export interface Api {
      *
      * `GET /group/joinRequests/{instanceName}`
      *
-     * @returns Who is waiting to be approved.
+     * @returns Who is waiting to be approved. `jid` is the address to answer them with, `phone_number` their phone, when WhatsApp says it, and `request_method` how they came: `invite_link`, `non_admin_add` or `linked_group_join`. To know at once when somebody asks, use the event `GROUP_JOIN_REQUEST`.
      */
     joinRequests(
       instanceName: string,
@@ -7993,19 +8168,55 @@ export interface Api {
     /**
      * Approve or reject requests to join.
      *
+     * Use the `participant` of the event `GROUP_JOIN_REQUEST`, the `jid` of the list of requests, or a phone. It is sent once and never repeated. **The answer is `201` also when WhatsApp refuses somebody**: look at `allDone`, or at `done` for each person.
+     *
      * **Where it works:** WhatsApp Web instances only.
      *
      * **Who can call it:** With the key of the instance or the global key.
      *
      * `POST /group/updateJoinRequests/{instanceName}`
      *
-     * @returns One result per person. `status: "200"` is done.
+     * @returns One result per person. `done` is `true` when it is so: with `approve`, the person is in, also if they already were (`409`). `false`: it refused, and `reason` says why. `null`: it did not say, so read the requests again before repeating it. `status` is `"200"`, the code of WhatsApp or `"unknown"`.
      */
     updateJoinRequests(
       instanceName: string,
       data: GroupsUpdateJoinRequestsData,
       options?: RequestOptions,
     ): Promise<GroupsUpdateJoinRequestsAnswer>;
+    /**
+     * Get the rules that accept the requests to join.
+     *
+     * **Where it works:** WhatsApp Web instances only.
+     *
+     * **Who can call it:** With the key of the instance or the global key.
+     *
+     * `GET /group/joinRules/{instanceName}`
+     *
+     * @returns The rules, as they are now. `stopped` says why they stopped on their own, or is `null`. `lastDay` has whom they asked WhatsApp to accept in the last 24 hours, in `person`, and how it ended, in `decision`: `approved`, `refused`, or `asked` when WhatsApp did not say it or refused the whole order.
+     */
+    getJoinRules(instanceName: string, options?: RequestOptions): Promise<GroupsGetJoinRulesAnswer>;
+    /**
+     * Accept with rules the requests to join.
+     *
+     * Off until you turn it on. Each rule is for one group, and accepts the phones of `phones`, those that begin with one of `phonePrefixes`, or, with both, those that meet both. `perDay` is the most people that WhatsApp is asked to accept in 24 hours, in all the groups together, and there is no default. `secondsBetween` is the time between one person and the next, 60 if you do not say it.
+     *
+     * **In doubt, nobody is accepted**: the event `GROUP_JOIN_REQUEST` arrives again, with `data.action` in `needs_review` and the reason in `data.reason`. When WhatsApp does not answer an order, asks to go slower or refuses something that is not about the person, such as a full group, the rules stop until you send `"enabled": true` again.
+     *
+     * What you do not send stays as it was: `{"enabled": false}` turns them off and keeps them.
+     *
+     * **Where it works:** WhatsApp Web instances only.
+     *
+     * **Who can call it:** With the key of the instance or the global key.
+     *
+     * `POST /group/joinRules/{instanceName}`
+     *
+     * @returns The rules, as they are now. `stopped` says why they stopped on their own, or is `null`. `lastDay` has whom they asked WhatsApp to accept in the last 24 hours, in `person`, and how it ended, in `decision`: `approved`, `refused`, or `asked` when WhatsApp did not say it or refused the whole order.
+     */
+    setJoinRules(
+      instanceName: string,
+      data?: GroupsSetJoinRulesData,
+      options?: RequestOptions,
+    ): Promise<GroupsSetJoinRulesAnswer>;
     /**
      * Choose whether joining needs approval.
      *
@@ -8139,7 +8350,7 @@ export interface Api {
      *
      * `GET /community/joinRequests/{instanceName}`
      *
-     * @returns Who is waiting to be approved.
+     * @returns Who is waiting to be approved. `jid` is the address to answer them with, `phone_number` their phone, when WhatsApp says it, and `request_method` how they came: `invite_link`, `non_admin_add` or `linked_group_join`. To know at once when somebody asks, use the event `GROUP_JOIN_REQUEST`.
      */
     joinRequests(
       instanceName: string,
@@ -8305,13 +8516,15 @@ export interface Api {
     /**
      * Approve or reject requests to join.
      *
+     * Use the `participant` of the event `GROUP_JOIN_REQUEST`, the `jid` of the list of requests, or a phone. It is sent once and never repeated. **The answer is `201` also when WhatsApp refuses somebody**: look at `allDone`, or at `done` for each person.
+     *
      * **Where it works:** WhatsApp Web instances only.
      *
      * **Who can call it:** With the key of the instance or the global key.
      *
      * `POST /community/updateJoinRequests/{instanceName}`
      *
-     * @returns One result per person. `status: "200"` is done.
+     * @returns One result per person. `done` is `true` when it is so: with `approve`, the person is in, also if they already were (`409`). `false`: it refused, and `reason` says why. `null`: it did not say, so read the requests again before repeating it. `status` is `"200"`, the code of WhatsApp or `"unknown"`.
      */
     updateJoinRequests(
       instanceName: string,
@@ -8643,7 +8856,7 @@ export interface Api {
     /**
      * Change the send limits.
      *
-     * Replaces all the limits, so send the four of them. With `pace`, messages leave at a human pace: `{}` uses the default values, and leaving it out turns it off.
+     * Replaces all the limits, so send the four of them. With `pace`, messages leave at a human pace: `{}` uses the default values, and leaving it out turns it off. With `stopNewChats`, nothing goes to people who have not written before while WhatsApp restricts the account or it has no new chats left; leaving it out turns it off.
      *
      * **Where it works:** WhatsApp Web instances only.
      *
@@ -8658,6 +8871,20 @@ export interface Api {
       data: SettingsSetSendLimitsData,
       options?: RequestOptions,
     ): Promise<SettingsSetSendLimitsAnswer>;
+    /**
+     * Ask whether WhatsApp has limited the account.
+     *
+     * Whether WhatsApp has restricted the account, until when, and how many new chats it has left. What WhatsApp does not say is `unknown`, with the reason: **it never means that there is no limit**. WhatsApp is asked at most every six hours, or after one if there is a sign of a change, so calling it often gives the same answer. To know when it changes, use the event `ACCOUNT_LIMITS_UPDATE`. Not tested with the real WhatsApp.
+     *
+     * **Where it works:** WhatsApp Web instances only.
+     *
+     * **Who can call it:** With the key of the instance or the global key.
+     *
+     * `GET /settings/accountLimits/{instanceName}`
+     *
+     * @returns `restriction` and `newChats`, each with its `status`. `left` is how many people who have not written to the account it can still write to, until `renewsAt`. `checkedAt` is when WhatsApp said it.
+     */
+    getAccountLimits(instanceName: string, options?: RequestOptions): Promise<SettingsGetAccountLimitsAnswer>;
     /**
      * Send again after a warning from WhatsApp.
      *
@@ -10324,6 +10551,8 @@ export type WebhookEventName =
   | 'groups.upsert'
   | 'groups.update'
   | 'group-participants.update'
+  | 'group.join.request'
+  | 'account.limits.update'
   | 'connection.update'
   | 'labels.edit'
   | 'labels.association'
@@ -10409,6 +10638,7 @@ export const routes: { readonly [Area in keyof Api]: { readonly [Name in keyof A
     history: { route: 'POST /voip/history/{instanceName}', data: true, reads: true },
     recording: { route: 'POST /voip/recording/{instanceName}', data: true, reads: true },
     settings: { route: 'POST /voip/settings/{instanceName}', data: true },
+    limits: { route: 'POST /voip/limits/{instanceName}', data: true },
   },
   chats: {
     whatsappNumbers: { route: 'POST /chat/whatsappNumbers/{instanceName}', data: true },
@@ -10465,6 +10695,8 @@ export const routes: { readonly [Area in keyof Api]: { readonly [Name in keyof A
     toggleEphemeral: { route: 'POST /group/toggleEphemeral/{instanceName}', data: true },
     joinRequests: { route: 'GET /group/joinRequests/{instanceName}', data: true, reads: true },
     updateJoinRequests: { route: 'POST /group/updateJoinRequests/{instanceName}', data: true },
+    getJoinRules: { route: 'GET /group/joinRules/{instanceName}', reads: true },
+    setJoinRules: { route: 'POST /group/joinRules/{instanceName}', data: true },
     updateJoinApproval: { route: 'POST /group/updateJoinApproval/{instanceName}', data: true },
     leaveGroup: { route: 'DELETE /group/leaveGroup/{instanceName}', data: true, query: ['groupJid'] },
   },
@@ -10513,6 +10745,7 @@ export const routes: { readonly [Area in keyof Api]: { readonly [Name in keyof A
   settings: {
     getSendLimits: { route: 'GET /settings/sendLimits/{instanceName}', reads: true },
     setSendLimits: { route: 'POST /settings/sendLimits/{instanceName}', data: true },
+    getAccountLimits: { route: 'GET /settings/accountLimits/{instanceName}', reads: true },
     resumeSending: { route: 'POST /settings/resumeSending/{instanceName}' },
     set: { route: 'POST /settings/set/{instanceName}', data: true },
     find: { route: 'GET /settings/find/{instanceName}', reads: true },

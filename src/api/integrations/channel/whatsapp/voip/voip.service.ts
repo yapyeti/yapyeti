@@ -1,4 +1,4 @@
-import { BadRequestException, InternalServerErrorException, NotFoundException } from '@exceptions';
+import { BadRequestException, ForbiddenException, InternalServerErrorException, NotFoundException } from '@exceptions';
 import { createJid } from '@utils/createJid';
 import { validate } from '@utils/schemaValidator';
 import { voipConnectorSchema, voipLimitsSchema, voipSettingsSchema } from '@validate/voip.schema';
@@ -20,6 +20,9 @@ import {
   isAllowedDestination,
   isAllowedTransfer,
   isSameNumber,
+  LimitsChange,
+  limitsChanged,
+  LimitsPermission,
   MAX_TRANSFERS_PER_CALL,
   ofCaller,
   Reservation,
@@ -128,6 +131,7 @@ type StoredConfig = Omit<VoipSettingsInput, 'connector' | 'limits'>;
 interface StoredAccess {
   connector: ConnectorSettings;
   limits: Partial<CallLimits>;
+  limitsPermission: Partial<LimitsPermission>;
 }
 
 interface StoredSettings {
@@ -135,6 +139,7 @@ interface StoredSettings {
   attempts?: unknown;
   connector?: unknown;
   limits?: unknown;
+  limitsPermission?: unknown;
   calls?: unknown;
 }
 
@@ -644,7 +649,10 @@ export class VoipCallService {
             throw new Error('Invalid voice quota');
           }
           const connector = this.storedPart(value.connector, voipConnectorSchema) as ConnectorSettings;
-          const limits = this.storedPart(value.limits, voipLimitsSchema) as Partial<CallLimits>;
+          const limits: Partial<CallLimits> = {
+            ...(this.storedPart(value.limits, voipLimitsSchema) as Partial<CallLimits>),
+            ...(this.storedPart(value.limitsPermission, voipLimitsSchema) as Partial<LimitsPermission>),
+          };
           // A development version saved only the time of each call.
           const saved = value.calls ?? [];
           const calls = Array.isArray(saved) && saved.map((call) => (typeof call === 'number' ? { time: call } : call));
@@ -672,23 +680,65 @@ export class VoipCallService {
     return part;
   }
 
-  /** Serialize partial updates. A refused write must not change who can answer a call. */
   async updateSettings(input: VoipSettingsInput) {
+    return this.change(() => input);
+  }
+
+  /**
+   * What the key of the instance can change of its limits, once the global key has allowed it. One by one, and not the
+   * whole list: two people who change it at once do not undo what the other did.
+   */
+  async changeLimits({ add = [], remove = [], maxConcurrentCalls }: LimitsChange) {
+    this.requireEnabled();
+    return this.change(() => {
+      const { instanceCanChange, instanceMaxConcurrentCalls: most, allowedDestinations } = this.limits;
+      if (!instanceCanChange) {
+        throw new ForbiddenException(
+          'instanceCanChange: the limits of this instance only change with the global key. To let its own key change who can be called, send {"limits": {"instanceCanChange": true}} to POST /voip/settings with the global key',
+        );
+      }
+      if (maxConcurrentCalls > most) {
+        throw new ForbiddenException(
+          `maxConcurrentCalls: it cannot go over ${most}, which is instanceMaxConcurrentCalls. Only the global key can raise it`,
+        );
+      }
+      const kept = allowedDestinations.filter((entry) => !remove.includes(entry));
+      const limits: Partial<CallLimits> = {
+        allowedDestinations: [...new Set([...kept, ...add])],
+        // With the most as it is: fewer calls by the instance do not lower it, and by the global key they do.
+        ...(maxConcurrentCalls !== undefined && { maxConcurrentCalls, instanceMaxConcurrentCalls: most }),
+      };
+      // With one that is not valid, the settings could not be read after a restart.
+      if (!validate(limits, voipLimitsSchema).valid) {
+        throw new BadRequestException('allowedDestinations: there is room for 1000 entries. Take off some first');
+      }
+      return { limits };
+    });
+  }
+
+  /** Serialize partial updates. A refused write must not change who can answer a call. */
+  private async change(inputOf: () => VoipSettingsInput) {
     const write = this.writes.then(async () => {
       await this.restoreSettings();
+      const input = inputOf();
+      const before = this.limits;
       const next = this.prepareSettings(input);
       if (input.connector?.url) await assertReachable(this.connectorTarget(next.connector));
-      const { greeting, connector, limits, ...config } = next;
+      const { greeting, connector, limits: all, ...config } = next;
+      const { instanceCanChange, instanceMaxConcurrentCalls, ...limits } = all;
+      const limitsPermission = { instanceCanChange, instanceMaxConcurrentCalls };
       try {
         await this.options.settingsStore?.write(
           this.options.instanceId(),
           { ...config, audio: greeting?.toString('base64') ?? '' },
-          { connector, limits },
+          { connector, limits, limitsPermission },
         );
       } catch {
         throw new BadRequestException('Voice settings could not be saved');
       }
       this.settings = next;
+      const changed = limitsChanged(before, this.limits);
+      if (changed.length) this.options.logger.info(`VoIP: the limits have changed: ${changed.join('; ')}`);
     });
     this.writes = write.catch(() => undefined);
     await write;
@@ -711,7 +761,7 @@ export class VoipCallService {
     if (input.autoAnswerMode !== undefined) next.autoAnswerMode = input.autoAnswerMode;
     if (input.autoAnswerNumbers !== undefined) next.autoAnswerNumbers = [...input.autoAnswerNumbers];
     if (input.connector) next.connector = mergeConnector(next.connector, input.connector, this.allowedHosts);
-    if (input.limits) next.limits = { ...next.limits, ...input.limits };
+    if (input.limits) next.limits = this.mergeLimits(input.limits);
     if (next.bridge) this.connectorTarget(next.connector);
     if (next.autoAnswerMode !== 'list' && next.autoAnswerMode !== 'all')
       throw new BadRequestException('Invalid answer mode');
@@ -719,6 +769,23 @@ export class VoipCallService {
     if (next.autoAnswer && next.autoAnswerMode === 'list' && next.autoAnswerNumbers?.length === 0) {
       throw new BadRequestException('Automatic answering requires a non-empty list or explicit all mode');
     }
+    return next;
+  }
+
+  private mergeLimits(input: Partial<CallLimits>): Partial<CallLimits> {
+    const next = { ...this.settings.limits, ...input };
+    const now = this.limits.maxConcurrentCalls;
+    const most = input.instanceMaxConcurrentCalls;
+    if (most === undefined) {
+      const calls = next.maxConcurrentCalls ?? now;
+      // Without a number of its own, what the instance has when it is allowed is the most that its key can set, and not the
+      // most of another time that it was allowed.
+      if (input.instanceCanChange && !this.limits.instanceCanChange) next.instanceMaxConcurrentCalls = calls;
+      // If not, the instance could undo that the global key lowers its calls.
+      else if (input.maxConcurrentCalls < this.limits.instanceMaxConcurrentCalls)
+        next.instanceMaxConcurrentCalls = calls;
+    }
+    if (most !== undefined && input.maxConcurrentCalls === undefined) next.maxConcurrentCalls = Math.min(now, most);
     return next;
   }
 

@@ -3,6 +3,7 @@
 // A control server (SIMULATED_WHATSAPP_PORT, loopback) lets a test script the answers and read what was sent:
 //   POST /reply  { match: '<text in the stanza>', node, times? }  answer the matching query with this node
 //   POST /emit   { event, data }                                  raise a Baileys event, such as messages.upsert
+//   POST /receive { tag, attrs, content }                         a stanza that WhatsApp sends on its own, for Baileys to read
 //   GET  /sent                                                    stanzas sent since the last /reset
 //   POST /graphql { match, body }                                answer the matching catalog request (HTTP) with this body
 //   GET  /requests                                                catalog requests since the last /reset
@@ -16,13 +17,25 @@
 import http from 'node:http';
 import { registerHooks } from 'node:module';
 import { buffer } from 'node:stream/consumers';
+import { fileURLToPath } from 'node:url';
 
 const OPEN = { connection: 'open', receivedPendingNotifications: true };
 const ME = { id: '34600000000:1@s.whatsapp.net', lid: '100000000000001:1@lid', name: 'Simulated' };
 const lib = new URL('../../node_modules/baileys/lib/', import.meta.url);
+let replaced = 0;
+
+// Without this it fails in silence: the hooks know their files by path, and Node gives those of a linked package the
+// path of their real folder. Files and catalogs would go to the real servers, and no account would connect.
+const notInPlace = (why) =>
+  new Error(
+    `The simulated WhatsApp is not in place, and the API would reach the real servers: ${why}. ` +
+      `It only replaces the Baileys of ${fileURLToPath(lib)}, which cannot be a link. If node_modules is one, remove the ` +
+      'link before npm ci, which would empty the folder that it points to.',
+  );
 
 registerHooks({
   load(url, context, nextLoad) {
+    if (url.includes('/baileys/lib/') && !url.startsWith(lib.href)) throw notInPlace(`it loads ${fileURLToPath(url)}`);
     const loaded = nextLoad(url, context);
     // Media goes to the control server over plain http.
     if (url === new URL('Utils/messages-media.js', lib).href) {
@@ -30,6 +43,7 @@ registerHooks({
       const here = `http://127.0.0.1:${process.env.SIMULATED_WHATSAPP_PORT}/media`;
       const source = loaded.source.toString().replace('`https://${hostname}', '`http://${hostname}');
       if (source.split(start).length !== 3) throw new Error('The downloads of Baileys would reach the real servers');
+      replaced++;
       return { ...loaded, source: source.replaceAll(start, `${start}.replace('https://mmg.whatsapp.net', '${here}')`) };
     }
     // So do the catalog queries, which would otherwise leave for Facebook and WhatsApp.
@@ -40,19 +54,25 @@ registerHooks({
       if (source.split(`127.0.0.1:${process.env.SIMULATED_WHATSAPP_PORT}/graph.`).length !== 3 || source.includes("'https://graph.")) {
         throw new Error('The catalog requests of Baileys would reach the real servers');
       }
+      replaced++;
       return { ...loaded, source };
     }
     if (url !== new URL('index.js', lib).href) return loaded;
+    const start = 'export default makeWASocket;';
+    if (!loaded.source.includes(start)) throw notInPlace('Baileys no longer gives its sockets in the way replaced here');
     const source = loaded.source.toString().replace(
-      'export default makeWASocket;',
+      start,
       'export default (config) => globalThis.simulatedWhatsApp.open(makeWASocket, config);',
     );
+    replaced++;
     return { ...loaded, source };
   },
 });
 
 const { WebSocketClient } = await import(new URL('Socket/Client/websocket.js', lib).href);
 const { decodeBinaryNode } = await import(new URL('WABinary/index.js', lib).href);
+await import(new URL('index.js', lib).href);
+if (replaced < 3) throw notInPlace(`only ${replaced} of the 3 files of Baileys to replace were found`);
 
 // Only the last socket: with a list of all of them, the closed ones would look like a leak of the API.
 const state = { socket: undefined, replies: [], sent: [], graphql: [], requests: [], files: {}, isLinked: true };
@@ -225,6 +245,7 @@ const routes = {
   'POST /emit': ({ event, data }) => void state.socket.ev.emit(event, data),
   'POST /unlink': () => void (state.isLinked = false),
   'POST /link': link,
+  'POST /receive': (node) => receive(state.socket.ws, wire(node)),
   'POST /graphql': (body) => void state.graphql.unshift(body),
   'POST /scan': () => void state.scan(),
   'POST /reset': () => void Object.assign(state, { replies: [], sent: [], graphql: [], requests: [], files: {} }),

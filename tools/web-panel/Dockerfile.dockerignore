@@ -5,7 +5,15 @@
 !TRADEMARKS.md
 !sdk/typescript
 !tools/web-panel
+!tools/voip-browser-phone/page/sound.js
+!tools/voip-browser-phone/page/texts.js
+!tools/voip-browser-phone/page/worklet.js
+!tools/voip-browser-phone/page/night-booth-small.webp
+!tools/voip-browser-phone/page/night-face-small.webp
+!tools/voip-browser-phone/page/day-booth-small.webp
 **/node_modules
 **/dist
 **/.env
 **/.env.*
+# The labels and the notes of a panel that runs from this folder.
+tools/web-panel/data

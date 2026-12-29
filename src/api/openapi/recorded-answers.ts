@@ -801,10 +801,51 @@ export const recordedAnswers: Record<string, unknown> = {
   'POST /group/updateMemberAddMode/:instanceName': { update: 'success', mode: 'admin_add' },
   'POST /group/toggleEphemeral/:instanceName': { success: true },
   'GET /group/joinRequests/:instanceName': {
-    requests: [{ jid: '15550100001@s.whatsapp.net', request_method: 'InviteLink' }],
+    requests: [
+      {
+        jid: '100000000000002@lid',
+        phone_number: '15550100001@s.whatsapp.net',
+        request_method: 'invite_link',
+        request_time: '1700000000',
+      },
+    ],
   },
   'POST /group/updateJoinRequests/:instanceName': {
-    participants: [{ status: '200', jid: '15550100001@s.whatsapp.net' }],
+    allDone: false,
+    participants: [
+      {
+        jid: '100000000000002@lid',
+        lid: '100000000000002@lid',
+        phoneNumber: '15550100001@s.whatsapp.net',
+        status: '200',
+        done: true,
+        reason: null,
+      },
+      {
+        jid: '15550100002@s.whatsapp.net',
+        lid: null,
+        phoneNumber: '15550100002@s.whatsapp.net',
+        status: '500',
+        done: false,
+        reason: 'The group is full',
+      },
+    ],
+  },
+  'GET /group/joinRules/:instanceName': {
+    enabled: false,
+    perDay: null,
+    secondsBetween: 60,
+    rules: [],
+    stopped: null,
+    lastDay: [],
+  },
+  'POST /group/joinRules/:instanceName': {
+    enabled: true,
+    perDay: 20,
+    secondsBetween: 60,
+    rules: [{ phones: ['15550100001', '15550100002'], groupJid: '120363000000000002@g.us', phonePrefixes: ['1'] }],
+    stopped: null,
+    lastDay: [],
   },
   'POST /group/updateJoinApproval/:instanceName': { update: 'success' },
   'DELETE /group/leaveGroup/:instanceName': { groupJid: '120363000000000002@g.us', leave: true },
@@ -889,7 +930,14 @@ export const recordedAnswers: Record<string, unknown> = {
     allowNonAdminSubGroupCreation: null,
   },
   'GET /community/joinRequests/:instanceName': {
-    requests: [{ jid: '15550100001@s.whatsapp.net', request_method: 'InviteLink' }],
+    requests: [
+      {
+        jid: '100000000000002@lid',
+        phone_number: '15550100001@s.whatsapp.net',
+        request_method: 'invite_link',
+        request_time: '1700000000',
+      },
+    ],
   },
   'POST /community/create/:instanceName': {
     created: true,
@@ -961,7 +1009,25 @@ export const recordedAnswers: Record<string, unknown> = {
     participants: [{ jid: '15550100001@s.whatsapp.net', status: '200' }],
   },
   'POST /community/updateJoinRequests/:instanceName': {
-    participants: [{ status: '200', jid: '15550100001@s.whatsapp.net' }],
+    allDone: false,
+    participants: [
+      {
+        jid: '100000000000002@lid',
+        lid: '100000000000002@lid',
+        phoneNumber: '15550100001@s.whatsapp.net',
+        status: '200',
+        done: true,
+        reason: null,
+      },
+      {
+        jid: '15550100002@s.whatsapp.net',
+        lid: null,
+        phoneNumber: '15550100002@s.whatsapp.net',
+        status: '500',
+        done: false,
+        reason: 'The group is full',
+      },
+    ],
   },
   'POST /community/updateSubject/:instanceName': { update: 'success' },
   'POST /community/updateDescription/:instanceName': { update: 'success' },
@@ -1024,6 +1090,24 @@ export const recordedAnswers: Record<string, unknown> = {
   'GET /settings/sendLimits/:instanceName': {
     sendLimits: { perDay: 2000, typingMs: 1, perMinute: 60, unknownPerDay: 100 },
     sendStop: null,
+  },
+  'GET /settings/accountLimits/:instanceName': {
+    restriction: {
+      status: 'restricted',
+      type: 'DEFAULT',
+      endsAt: '2026-01-15T10:00:00.000Z',
+      checkedAt: '2026-01-15T10:00:00.000Z',
+      reason: null,
+    },
+    newChats: {
+      status: 'available',
+      limit: 30,
+      used: 12,
+      left: 18,
+      renewsAt: '2026-01-15T10:00:00.000Z',
+      checkedAt: '2026-01-15T10:00:00.000Z',
+      reason: null,
+    },
   },
   'POST /settings/resumeSending/:instanceName': {
     sendLimits: { perDay: 2000, typingMs: 1, perMinute: 60, unknownPerDay: 100 },

@@ -6,6 +6,8 @@ export type WhatsAppFailure = {
   reason: string;
   /** The answer never arrived: the operation may have been applied, so check before repeating it. */
   outcomeUnknown?: true;
+  /** What to do, when the operation knows what the code means for it. */
+  advice?: string;
 };
 
 const TIMED_OUT = 408;
@@ -64,12 +66,19 @@ export function throwBeforeChange(action: string, error: any): never {
 
 /**
  * Ends the request with the real WhatsApp reason, plus any `details` the caller needs to recover. Exceptions
- * this API already built pass through unchanged.
+ * this API already built pass through unchanged. The advice goes with the reason: programs count on what `message` lists.
  */
-export function throwWhatsAppError(action: string, error: any, details?: Record<string, unknown>): never {
+export function throwWhatsAppError(
+  action: string,
+  error: any,
+  details?: Record<string, unknown>,
+  adviceFor?: (failure: WhatsAppFailure) => string | undefined,
+): never {
   if (typeof error?.status === 'number' && error?.error) throw error;
 
   const failure = whatsappFailure(error);
+  const advice = adviceFor?.(failure);
+  if (advice) failure.advice = advice;
   throw {
     status: httpStatus(error, failure),
     error: 'WhatsApp Error',

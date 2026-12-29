@@ -102,6 +102,8 @@ model Instance {
   Setting                 Setting?
   VoipSetting             VoipSetting?
   VoipCall                VoipCall[]
+  JoinRule                JoinRule?
+  JoinDecision            JoinDecision[]
   Rabbitmq                Rabbitmq?
   Nats                    Nats?
   Sqs                     Sqs?
@@ -292,13 +294,14 @@ model Proxy {
 }
 
 model VoipSetting {
-  instanceId String   @id
-  config     Json
-  attempts   Json?
-  connector  Json?
-  limits     Json?
-  calls      Json?
-  Instance   Instance @relation(fields: [instanceId], references: [id], onDelete: Cascade)
+  instanceId       String   @id
+  config           Json
+  attempts         Json?
+  connector        Json?
+  limits           Json?
+  limitsPermission Json?
+  calls            Json?
+  Instance         Instance @relation(fields: [instanceId], references: [id], onDelete: Cascade)
 }
 
 model VoipCall {
@@ -321,6 +324,28 @@ model VoipCall {
   transferOfId  String?   @db.VarChar(36)
   Instance      Instance  @relation(fields: [instanceId], references: [id], onDelete: Cascade)
 
+  @@index([instanceId, createdAt])
+}
+
+/// The rules with which the requests to join a group are accepted without anybody looking.
+model JoinRule {
+  instanceId String   @id
+  config     Json
+  stopped    String?  @db.VarChar(255)
+  Instance   Instance @relation(fields: [instanceId], references: [id], onDelete: Cascade)
+}
+
+/// Who the rules asked WhatsApp to admit in each group, and who an administrator turned away.
+model JoinDecision {
+  id         String   @id @default(cuid())
+  instanceId String
+  groupJid   String   @db.VarChar(100)
+  person     String   @db.VarChar(100)
+  decision   String   @db.VarChar(20)
+  createdAt  DateTime @default(now())
+  Instance   Instance @relation(fields: [instanceId], references: [id], onDelete: Cascade)
+
+  @@unique([instanceId, groupJid, person])
   @@index([instanceId, createdAt])
 }
 

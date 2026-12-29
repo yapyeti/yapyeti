@@ -1,7 +1,9 @@
-// What is in the place of the inbox: the connection, and the page about the panel. And the yeti, if there is nothing to see.
+// What is in the place of the inbox: the connection, the settings of the calls, and the page about the panel. And the yeti, if there is nothing to see.
+import { allowedPage, allowedSign, leaveAllowed, seeAllowed } from './allowed.js';
 import { connectionPage, connectionSign, leaveConnection, seeConnection } from './connection.js';
 import { visit } from './crown.js';
 import { at, button, h, link, paint } from './dom.js';
+import { labelsPage, labelsSign } from './labels.js';
 import { theme } from './look.js';
 import { isOwner, lineName, state, t } from './store.js';
 
@@ -34,8 +36,12 @@ export function paintPage() {
   at('page').dataset.view = view;
   if (view !== 'connection' || !session) leaveConnection();
   else seeConnection();
+  if (view !== 'allowed' || !session) leaveAllowed();
+  else seeAllowed();
   if (!session || view === 'inbox') return paint(at('page'), null, () => null);
   if (view === 'about') return paint(at('page'), [view, language, about], aboutPage);
+  if (view === 'labels') return paint(at('page'), [view, language, ...labelsSign()], labelsPage);
+  if (view === 'allowed') return paint(at('page'), [view, language, ...allowedSign()], allowedPage);
   paint(at('page'), [view, language, ...connectionSign()], connectionPage);
 }
 

@@ -1,0 +1,290 @@
+/* The card of who is in the open chat, and the labels. */
+
+.card {
+  flex: 1;
+  min-height: 0;
+  padding: 0.875rem 1.25rem 1.5rem;
+  overflow-y: auto;
+  background: var(--glass);
+}
+
+.card-head {
+  display: flex;
+  align-items: center;
+}
+
+.card .back {
+  margin-inline-start: -0.75rem;
+}
+
+.card h3 {
+  margin-block: 1.5rem 0.5rem;
+}
+
+.card .loading {
+  padding-inline: 0;
+  text-align: start;
+}
+
+.card .none {
+  padding: 0.75rem 0;
+}
+
+.card .sure {
+  margin-top: 0.5rem;
+}
+
+.card .under {
+  margin-top: 0.75rem;
+}
+
+.away {
+  margin-top: 1.5rem;
+}
+
+.doubtful {
+  margin-top: 0.75rem;
+  padding: 0.625rem 0.75rem;
+  background: var(--notice);
+}
+
+/* ---- the labels of a person */
+
+.labels {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+  margin-bottom: 0.5rem;
+}
+
+.labels li {
+  max-width: 100%;
+}
+
+.card h3 + .nothing {
+  margin-bottom: 0.5rem;
+}
+
+.labels ~ .labels,
+.nothing ~ .labels,
+button + .note {
+  margin-block: 0.5rem 0;
+}
+
+.labels + .note {
+  margin-top: 0.75rem;
+}
+
+.label {
+  display: inline-flex;
+  gap: 0.375rem;
+  align-items: center;
+  max-width: 100%;
+  padding-inline: 0.75rem 0.5rem;
+  background: var(--glass-press);
+  font-weight: 400;
+  overflow-wrap: anywhere;
+  text-align: start;
+}
+
+.label svg {
+  flex: none;
+}
+
+.free {
+  padding-inline: 0.75rem;
+  border: 1.5px dashed var(--field);
+  background: none;
+}
+
+/* ---- the notes */
+
+.card .note {
+  display: grid;
+  gap: 0.375rem;
+  justify-items: start;
+}
+
+.card textarea {
+  min-height: 4.5rem;
+  max-height: 60dvh;
+  overflow-y: auto;
+  resize: vertical;
+  field-sizing: content;
+}
+
+.entries {
+  margin-top: 0.75rem;
+}
+
+.entries li {
+  padding-block: 0.625rem 0.25rem;
+}
+
+.entries li + li {
+  border-top: 1px solid color-mix(in srgb, var(--field) 45%, transparent);
+}
+
+.said {
+  white-space: pre-wrap;
+}
+
+.cut {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 12;
+}
+
+.card blockquote {
+  width: 100%;
+  max-height: 12rem;
+  padding-inline-start: 0.625rem;
+  border-inline-start: 2px solid currentColor;
+  overflow-y: auto;
+  white-space: pre-wrap;
+}
+
+/* ---- to find the chats of a label */
+
+.filters .by-label {
+  flex-basis: 6rem;
+  min-width: 0;
+  background: var(--glass-press);
+  font-weight: 500;
+}
+
+.by-label span {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.label-choices {
+  max-height: 50dvh;
+  padding: 0.375rem 1rem 1rem;
+  overflow-y: auto;
+  background: var(--glass);
+}
+
+.label-choices > .nothing {
+  padding-block: 0.625rem;
+}
+
+.label-choices ul {
+  margin-bottom: 0.5rem;
+}
+
+.label-choice {
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+  width: 100%;
+  padding-inline: 0;
+  background: none;
+  font-weight: 400;
+  overflow-wrap: anywhere;
+  text-align: start;
+}
+
+.filters .label-choice[aria-pressed='true'] {
+  background: none;
+}
+
+.label-choice .nothing {
+  margin-inline-start: auto;
+}
+
+/* ---- the page of the labels */
+
+.label-list {
+  margin-block: 1.25rem 0;
+}
+
+.label-list li {
+  border-top: 1px solid color-mix(in srgb, var(--field) 45%, transparent);
+}
+
+.label-row {
+  display: flex;
+  gap: 0.75rem 1.25rem;
+  align-items: center;
+  min-height: 4rem;
+  padding-block: 0.5rem;
+}
+
+.label-name {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.label-form {
+  display: grid;
+  gap: 0.375rem;
+  max-width: 26rem;
+  padding-block: 1rem 1.25rem;
+}
+
+.label-form label,
+.card label {
+  font-weight: 500;
+}
+
+.label-form .acts {
+  margin-top: 0.625rem;
+}
+
+.label-list .sure {
+  margin-block: 0.75rem 1rem;
+}
+
+/* ---- a narrow screen: the card takes the place of the list */
+
+@media (max-width: 74.99rem) {
+  .booth:not([data-pane='card']) .card,
+  .booth[data-pane='card'] .list {
+    display: none;
+  }
+
+  .card .back {
+    display: grid;
+  }
+}
+
+@media (min-width: 75rem) {
+  .to-card {
+    display: none;
+  }
+}
+
+/* ---- the phone: a screen at a time */
+
+@media (max-width: 47.99rem) {
+  .card {
+    flex: 1;
+    min-height: 0;
+    padding-inline: 0.875rem;
+  }
+
+  .card .back {
+    margin-inline-start: -0.625rem;
+  }
+
+  .head .plain {
+    border-color: currentColor;
+    padding-inline: 0.625rem;
+    font-size: 0.9375rem;
+  }
+
+  .head .plain:is(:hover, :active) {
+    background: none !important;
+    text-decoration: underline;
+  }
+
+  .label-row {
+    gap: 0.75rem;
+  }
+}

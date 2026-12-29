@@ -1,7 +1,7 @@
 import { examples } from './description';
 import { recordedAnswers } from './recorded-answers';
 
-const { person, messageId } = examples;
+const { person, messageId, phone } = examples;
 const account = '15550100000@s.whatsapp.net';
 const done = { update: 'success' };
 const created = recordedAnswers['POST /instance/create'] as { instance: Record<string, unknown> };
@@ -43,6 +43,8 @@ const voice = {
       transferDestinations: [],
       maxTransfersPerDay: 20,
       maxTransfersPerCaller: 3,
+      instanceCanChange: false,
+      instanceMaxConcurrentCalls: 1,
     },
   },
   bridgeConfigured: false,
@@ -104,6 +106,13 @@ const answersInCode: Record<string, unknown> = {
   },
   'POST /voip/status/:instanceName': voice,
   'POST /voip/settings/:instanceName': voice,
+  'POST /voip/limits/:instanceName': {
+    ...voice,
+    settings: {
+      ...voice.settings,
+      limits: { ...voice.settings.limits, allowedDestinations: ['1555*', phone], instanceCanChange: true },
+    },
+  },
   'POST /voip/history/:instanceName': {
     calls: [
       {

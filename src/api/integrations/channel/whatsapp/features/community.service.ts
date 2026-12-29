@@ -5,7 +5,6 @@ import {
   CommunityDescriptionDto,
   CommunityEphemeralDto,
   CommunityGroupDto,
-  CommunityJoinRequestsDto,
   CommunityParticipantsDto,
   CommunityRevokePrivateInviteDto,
   CommunitySettingDto,
@@ -24,6 +23,7 @@ import {
   WASocket,
 } from 'baileys';
 
+import { personOf } from './join-request.service';
 import { ANSWER_TIMEOUT_MS, WhatsAppFeature } from './whatsapp.feature';
 
 const NOT_READ_BACK =
@@ -202,21 +202,16 @@ export class CommunityService extends WhatsAppFeature {
   /** `remove` also takes the person out of the groups linked to the community. */
   public updateParticipants({ communityJid, action, participants }: CommunityParticipantsDto) {
     return this.run('Error updating participants', async (client) => {
-      const result = await client.communityParticipantsUpdate(communityJid, participants.map(createJid), action);
+      const people = participants.map(createJid);
+      if (action === 'remove') {
+        await this.deps.turnedAway(
+          null,
+          people.map((jid) => personOf(jid)),
+        );
+      }
+      const result = await client.communityParticipantsUpdate(communityJid, people, action);
       return { participants: result.map(({ jid, status }) => ({ jid, status })) };
     });
-  }
-
-  public joinRequests(communityJid: string) {
-    return this.run('Error fetching join requests', async (client) => ({
-      requests: await client.communityRequestParticipantsList(communityJid),
-    }));
-  }
-
-  public updateJoinRequests({ communityJid, action, participants }: CommunityJoinRequestsDto) {
-    return this.run('Error updating join requests', async (client) => ({
-      participants: await client.communityRequestParticipantsUpdate(communityJid, participants.map(createJid), action),
-    }));
   }
 
   public updateSubject({ communityJid, subject }: CommunitySubjectDto) {

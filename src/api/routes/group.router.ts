@@ -9,6 +9,7 @@ import {
   GroupJid,
   GroupJoinApprovalDto,
   GroupJoinRequestsDto,
+  GroupJoinRulesDto,
   GroupPictureDto,
   GroupSendInvite,
   GroupSubjectDto,
@@ -17,6 +18,7 @@ import {
   GroupUpdateParticipantDto,
   GroupUpdateSettingDto,
 } from '@api/dto/group.dto';
+import { InstanceDto } from '@api/dto/instance.dto';
 import { groupController } from '@api/server.module';
 import { cancelWithCaller } from '@api/services/send-pace';
 import {
@@ -27,6 +29,7 @@ import {
   groupJidSchema,
   groupJoinApprovalSchema,
   groupJoinRequestsSchema,
+  groupJoinRulesSchema,
   groupRequestsJidSchema,
   groupSendInviteSchema,
   toggleEphemeralSchema,
@@ -231,6 +234,26 @@ export class GroupRouter extends RouterBroker {
           schema: groupJoinRequestsSchema,
           ClassRef: GroupJoinRequestsDto,
           execute: (instance, data) => groupController.updateJoinRequests(instance, data),
+        });
+
+        res.status(HttpStatus.CREATED).json(response);
+      })
+      .get(this.routerPath('joinRules'), ...guards, async (req, res) => {
+        const response = await this.dataValidate<InstanceDto>({
+          request: req,
+          schema: null,
+          ClassRef: InstanceDto,
+          execute: (instance) => groupController.joinRules(instance),
+        });
+
+        res.status(HttpStatus.OK).json(response);
+      })
+      .post(this.routerPath('joinRules'), ...guards, async (req, res) => {
+        const response = await this.dataValidate<GroupJoinRulesDto>({
+          request: req,
+          schema: groupJoinRulesSchema,
+          ClassRef: GroupJoinRulesDto,
+          execute: (instance, data) => groupController.updateJoinRules(instance, data),
         });
 
         res.status(HttpStatus.CREATED).json(response);

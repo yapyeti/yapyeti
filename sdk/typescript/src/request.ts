@@ -1,4 +1,4 @@
-import { parsed, refusalOf, textOf, TooLarge } from './answer.js';
+import { parsed, refusalOf, textOf, TooLarge, wasNotReady } from './answer.js';
 import { checkedKey, checkedLimit, checkedPart, checkedUrl, MAX_TIMER_MS, withoutKey } from './checks.js';
 import { deadlineOf } from './deadline.js';
 import { YapYetiApiError, YapYetiConnectionError } from './errors.js';
@@ -31,7 +31,10 @@ export type YapYetiOptions = {
   apiKey: string | undefined;
   /** The longest that a call can take, with its repeats, in milliseconds. By default, 90000. */
   timeoutMs?: number;
-  /** How many times a request that only reads is repeated when it fails. By default, 2. The others never are. */
+  /**
+   * How many times a request that only reads is repeated when it fails. By default, 2. The others only are when the server
+   * says that it was not ready and did nothing.
+   */
   maxRetries?: number;
   /** The largest answer that is read, in bytes. By default, 64 MB. */
   maxAnswerBytes?: number;
@@ -153,8 +156,8 @@ export function callerOf(options: YapYetiOptions) {
     if (error instanceof YapYetiConnectionError) {
       if (error.reason !== 'network') return undefined;
     } else if (!CAN_PASS.includes(error.status)) return undefined;
-    else if (error.retryAfter !== undefined) return error.retryAfter * 1000;
-    // Not all at once, if many fail together.
+    // Not all at once, if many fail together. Never before what the server asks for.
+    else if (error.retryAfter !== undefined) return error.retryAfter * 1000 * (1 + Math.random() / 5);
     return FIRST_WAIT_MS * 2 ** attempt * (0.5 + Math.random());
   }
 
@@ -162,7 +165,7 @@ export function callerOf(options: YapYetiOptions) {
     const { options: own, ...request } = requestOf(route, args);
     const timeoutMs = checkedLimit('timeoutMs', own.timeoutMs ?? options.timeoutMs ?? TIMEOUT_MS, MAX_TIMER_MS);
     const maxBytes = checkedLimit('maxAnswerBytes', own.maxAnswerBytes ?? options.maxAnswerBytes ?? MAX_ANSWER_BYTES);
-    const retries = route.reads ? (options.maxRetries ?? MAX_RETRIES) : 0;
+    const retries = options.maxRetries ?? MAX_RETRIES;
     if (own.signal?.aborted) throw new YapYetiConnectionError(`${route.route}: cancelled`, 'aborted', false);
 
     const deadline = deadlineOf(timeoutMs, own.signal);
@@ -172,10 +175,13 @@ export function callerOf(options: YapYetiOptions) {
           return await once(route, request, deadline.signal, maxBytes);
         } catch (thrown) {
           const error = errorOf(thrown, route, deadline.ended(), `${timeoutMs} ms`);
-          const pause = attempt < retries ? pauseAfter(error, attempt) : undefined;
+          const canRepeat = route.reads || wasNotReady(error);
+          const pause = canRepeat && attempt < retries ? pauseAfter(error, attempt) : undefined;
           if (pause === undefined || !deadline.fits(pause)) throw error;
           await deadline.wait(pause);
-          if (deadline.ended()) throw errorOf(undefined, route, deadline.ended(), `${timeoutMs} ms`);
+          // What is repeated either only reads, or was not started.
+          if (deadline.ended())
+            throw errorOf(undefined, { ...route, reads: true }, deadline.ended(), `${timeoutMs} ms`);
         }
       }
     } finally {

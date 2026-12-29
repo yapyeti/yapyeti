@@ -75,7 +75,35 @@ You need Docker, an instance linked to WhatsApp, and `VOIP_ENABLED=true` in the 
      -d '{"limits": {"allowedDestinations": ["15550100000"]}}'
    ```
 
+   With `["*"]`, any number: whoever signs in can then call anyone from this WhatsApp, and calling strangers can make WhatsApp restrict
+   the number. To change it later without the global key, see [below](#change-who-can-be-called).
+
 7. Open `http://localhost:8100` on the same computer, and sign in.
+
+### Change who can be called
+
+It counts from the next call, and nothing has to start again. There are two ways:
+
+- **From the panel**, if you have [the phone inside it](../web-panel.md#calls-inside-the-panel): an owner opens **Call settings** and
+  chooses **Any number** or **Only these numbers**, with the list. Whoever runs the server has to allow it once:
+  [step by step](../web-panel.md#who-can-be-called).
+- **Through the API.** With the global key, as in step 6: that list replaces the one before. Or with the key of the instance, once the
+  global key has allowed it:
+
+  ```bash
+  # Once, with the global key
+  curl -X POST http://localhost:8080/voip/settings/support \
+    -H 'apikey: <global key>' -H 'content-type: application/json' \
+    -d '{"limits": {"instanceCanChange": true}}'
+
+  # From then on, with the key of the instance. "*" is any number
+  curl -X POST http://localhost:8080/voip/limits/support \
+    -H 'apikey: <instance key>' -H 'content-type: application/json' -d '{"add": ["15550100001"]}'
+  ```
+
+  **Any program that has the key of that instance could then change it too.** This phone has it, and does not.
+
+The page of the phone cannot change it: all its users are equal, and none of them manages it.
 
 ### Without Docker
 
@@ -176,7 +204,7 @@ TRUST_PROXY=true
 | YapYeti does not answer | `YAPYETI_URL`. In Docker, `127.0.0.1` is the container of the phone |
 | The instance has no voice connector | Step 5 |
 | YapYeti does not reach this phone | The address of the connector, its token and `VOIP_CONNECTOR_ALLOWED_HOSTS`. In `docker compose logs`, `wrong token` or nothing at all says which |
-| Calls to this number are not allowed | Step 6 |
+| Calls to this number are not allowed | [Change who can be called](#change-who-can-be-called) |
 | The phone does not start with `https` | `TRUST_PROXY` has to be `true` or `false` |
 | The sign in never works, with the right password | `PHONE_URL` is not the address that is open |
 

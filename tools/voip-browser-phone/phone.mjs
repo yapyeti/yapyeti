@@ -137,6 +137,8 @@ const FILES = new Map([
   ['/', file('index.html', 'text/html; charset=utf-8')],
   ['/phone.css', file('phone.css', 'text/css; charset=utf-8')],
   ['/icon.svg', file('icon.svg', 'image/svg+xml')],
+  ['/logo-dark.svg', file('logo-dark.svg', 'image/svg+xml')],
+  ['/logo-light.svg', file('logo-light.svg', 'image/svg+xml')],
   kept('saira-latin.woff2', 'font/woff2'),
   ['/scene.css', file('scene.css', 'text/css; charset=utf-8')],
   kept('breath.webp', 'image/webp'),

@@ -16,8 +16,13 @@ RUN apk upgrade --no-cache && \
 COPY --from=sdk /yapyeti/sdk/typescript ./node_modules/@yapyeti/sdk
 COPY tools/web-panel/package.json tools/web-panel/panel.mjs tools/web-panel/settings.mjs tools/web-panel/users.mjs tools/web-panel/user.mjs ./
 COPY tools/web-panel/yapyeti.mjs tools/web-panel/rows.mjs tools/web-panel/people.mjs tools/web-panel/inbox.mjs tools/web-panel/sends.mjs ./
+COPY tools/web-panel/cards.mjs tools/web-panel/phone.mjs tools/web-panel/frames.mjs ./
 COPY tools/web-panel/files.mjs tools/web-panel/turns.mjs tools/web-panel/refusal.mjs tools/web-panel/keys.mjs ./
 COPY tools/web-panel/page ./page
+# The sound, the texts and the pictures of the phone in the browser, where panel.mjs looks for them.
+COPY tools/voip-browser-phone/page /voip-browser-phone/page
+# A new volume takes the owner of the folder where it goes.
+RUN install -d -o node -g node -m 700 data
 USER node
 EXPOSE 8096
 # The files are outside of these 256 MB: together they fit in the 512 of docker-compose.yaml.

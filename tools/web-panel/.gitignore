@@ -1,5 +1,6 @@
 node_modules
 .env
+data
 docker-compose.override.yaml
 e2e/.out
 load/.out

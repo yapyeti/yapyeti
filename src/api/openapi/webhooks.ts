@@ -61,6 +61,10 @@ export const webhooks = {
 
 \`data.key.remoteJid\` is the chat, \`data.key.fromMe\` says whether the account itself wrote it, and \`data.messageType\` names the part of \`data.message\` that has the content. A plain text comes in \`data.message.conversation\`, also when it is a reply or has a link. What a message replies to, a text or a file, is in \`data.contextInfo\`: \`stanzaId\` is the id of that message and, in WhatsApp Web instances, \`quotedMessage\` is its content.
 
+With \`GROUP_JOIN_REQUEST\` in \`events\`, a \`group.join.request\` arrives for each person who asks to join a group (\`data.action\` is \`created\`), who stops asking (\`revoked\`) or who is turned down (\`rejected\`). \`data.id\` is the group, \`data.participant\` the person, to answer with \`POST /group/updateJoinRequests/{instanceName}\`, \`data.participantPn\` their phone or \`null\`, and \`data.method\` is \`invite_link\` when they came by the link. If you accept with rules, a second one says what they did: \`approved\`, or \`needs_review\` with the reason in \`data.reason\`. It is only in WhatsApp Web instances.
+
+With \`ACCOUNT_LIMITS_UPDATE\` in \`events\`, an \`account.limits.update\` arrives when WhatsApp restricts the account or lifts it, and when the new chats that it has left change. \`data\` is the answer of \`GET /settings/accountLimits/{instanceName}\`, and \`data.changed\` says which of the two it is: \`restriction\` or \`newChats\`. That a date has passed does not arrive. It is only in WhatsApp Web instances.
+
 In the official API, a pressed button has \`interactiveMessage\` or \`buttonMessage\` as \`data.messageType\`, and its text is in \`data.message.conversation\`.
 
 The headers \`X-Instance-Name\` and \`X-Event-Type\` repeat the instance and the event.`,

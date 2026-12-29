@@ -48,6 +48,143 @@ describe('BaileysStartupService.whatsappNumber for groups', () => {
   });
 });
 
+describe('BaileysStartupService and what the requests to join need', () => {
+  const pair = { lid: '100000000000002@lid', pn: '15550100001@s.whatsapp.net' };
+
+  function serviceKnowing(lid: string | null) {
+    const service = fakeService();
+    const done: string[] = [];
+    service.client.signalRepository = {
+      lidMapping: {
+        getLIDForPN: async () => lid,
+        storeLIDPNMappings: vi.fn(async () => void done.push('stored')),
+      },
+      migrateSession: vi.fn(async () => void done.push('moved')),
+    };
+    return { service, done };
+  }
+
+  it('moves the session of a phone to its LID when it learns it, as Baileys does with a message', async () => {
+    const { service, done } = serviceKnowing(null);
+    await service.rememberAddresses([pair]);
+    expect(done).toEqual(['stored', 'moved']);
+    expect(service.client.signalRepository.migrateSession).toHaveBeenCalledWith(pair.pn, pair.lid);
+  });
+
+  it('leaves alone what it already knew', async () => {
+    const { service, done } = serviceKnowing(pair.lid);
+    await service.rememberAddresses([pair]);
+    expect(done).toEqual([]);
+  });
+
+  it('gives what is stored of a group only when it is not older than asked', async () => {
+    const service = fakeService();
+    service.keepsGroupMetadata = () => true;
+    const data = { id: groupJid, addressingMode: 'pn' };
+    vi.spyOn(CacheService.prototype, 'get').mockResolvedValue({ timestamp: Date.now() - 2 * 60 * 60 * 1000, data });
+
+    expect(await service.groupAtHand(groupJid)).toEqual(data);
+    expect(await service.groupAtHand(groupJid, 60 * 60 * 1000)).toBeUndefined();
+  });
+});
+
+describe('BaileysStartupService and the rules to join', () => {
+  const phone = '15550100001@s.whatsapp.net';
+
+  it('tells them who is taken out with the API, before asking WhatsApp, which may not answer', async () => {
+    const service = fakeService();
+    const done: unknown[] = [];
+    service.featureDependencies = { turnedAway: async (...about: unknown[]) => void done.push(about) };
+    service.client.groupParticipantsUpdate = async (_group: string, _people: string[], action: string) => {
+      done.push(action);
+      throw new Error('Timed Out');
+    };
+    const update = { groupJid, participants: ['15550100001', '100000000000002@lid'] };
+    await expect(service.updateGParticipant({ ...update, action: 'remove' })).rejects.toBeDefined();
+    await expect(service.updateGParticipant({ ...update, action: 'demote' })).rejects.toBeDefined();
+    expect(done).toEqual([
+      [
+        groupJid,
+        [
+          { lid: null, phone },
+          { lid: '100000000000002@lid', phone: null },
+        ],
+      ],
+      'remove',
+      'demote',
+    ]);
+  });
+
+  it('tells them who is turned away also with the groups ignored, in the order in which it came', async () => {
+    const service = fakeService();
+    const done: unknown[] = [];
+    service.featureDependencies = { turnedAway: async (...about: unknown[]) => void done.push(about) };
+    service.eventProcessingQueue = Promise.resolve().then(() => void done.push('what came before'));
+    service.findSettings = async () => ({ groupsIgnore: true });
+    service.joinRules = { consider: vi.fn() };
+    const participant = { tag: 'participant', attrs: { jid: '100000000000002@lid', phone_number: phone } };
+    const rejection = {
+      tag: 'notification',
+      attrs: { from: groupJid, type: 'w:gp2', participant: '100000000000009@lid' },
+      content: [{ tag: 'revoked_membership_requests', attrs: {}, content: [participant] }],
+    };
+    service.announceJoinRequests(rejection);
+    service.keepOutTurnedAway(rejection);
+    await service.eventProcessingQueue;
+    expect(done).toEqual(['what came before', [groupJid, [{ lid: '100000000000002@lid', phone }]]]);
+    expect(service.joinRules.consider).not.toHaveBeenCalled();
+  });
+
+  it('knows when WhatsApp has sent all that it kept during a disconnection, and it has been read', async () => {
+    const service = fakeService();
+    let says: (events: object) => Promise<void>;
+    service.client.ev = { process: (listener: typeof says) => (says = listener) };
+    service.connectionUpdate = vi.fn(async () => undefined);
+    service.hasReceivedPending = false;
+    service.eventProcessingQueue = Promise.resolve();
+    service.eventHandler();
+    const update = (state: object) => says({ 'connection.update': state });
+
+    await update({ connection: 'open' });
+    expect(await service.hasReadAll()).toBe(false);
+    await update({ receivedPendingNotifications: true });
+    expect(await service.hasReadAll()).toBe(true);
+
+    let finish: () => void;
+    service.eventProcessingQueue = new Promise<void>((resolve) => (finish = resolve));
+    const isRead = vi.fn();
+    const asked = service.hasReadAll().then(isRead);
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    expect(isRead).not.toHaveBeenCalled();
+    finish();
+    await asked;
+    expect(isRead).toHaveBeenCalledWith(true);
+
+    // It drops while it reads what had come.
+    service.eventProcessingQueue = new Promise<void>((resolve) => (finish = resolve));
+    const dropped = service.hasReadAll();
+    await update({ connection: 'connecting', receivedPendingNotifications: false });
+    finish();
+    expect(await dropped).toBe(false);
+  });
+
+  it.each(['stopReconnecting', 'leave'])('stops them with the instance: %s', async (stop) => {
+    const service = fakeService();
+    const halt = vi.fn();
+    const end = vi.fn();
+    Object.assign(service, {
+      joinRules: { halt, end },
+      messageProcessor: { onDestroy: vi.fn() },
+      voip: { detach: vi.fn() },
+      client: { ev: { flush: vi.fn() }, end: vi.fn() },
+    });
+    await service[stop]();
+    expect(halt).toHaveBeenCalledTimes(1);
+    // Only the server that stops waits for them: whoever deletes the instance does not need what they say.
+    expect(end).toHaveBeenCalledTimes(stop === 'leave' ? 1 : 0);
+  });
+});
+
 describe('BaileysStartupService.updateGParticipant', () => {
   const blocked = ['5511', '900000002'].join('') + '@s.whatsapp.net';
   const added = ['5511', '900000003'].join('') + '@s.whatsapp.net';

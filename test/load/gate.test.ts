@@ -102,6 +102,14 @@ it('refuses a merge of three branches, which git does not compare', () => {
   expect(secrets()).toMatchObject({ status: 1, stdout: expect.stringContaining('merge them one by one') });
 });
 
+it('gives the unit tests a /tmp in memory, where they can also run what they write', () => {
+  writeFileSync(join(folder, 'bin/docker'), '#!/usr/bin/env bash\necho "docker $*"\n');
+  const env = { PATH: `${join(folder, 'bin')}:${process.env.PATH}`, HOME: folder, REPORT_DIR: join(folder, 'report') };
+  const { status, stdout } = spawnSync('bash', ['test/load/gate.sh', 'unit'], { cwd: repo, env, encoding: 'utf8' });
+  expect(status).toBe(0);
+  expect(stdout).toMatch(/^docker run .*--tmpfs \/tmp:exec .*node test\/load\/tests\.mjs$/m);
+});
+
 it('a known check of the image without its message does not accept any error', () => {
   const check = (message: string) => {
     write('test/load/known-failures.json', `{\n  "image": {\n    "starts": { "id": "BUG-1", "message": "${message}" }\n  }\n}\n`);

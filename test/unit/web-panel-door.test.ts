@@ -3,7 +3,7 @@ import { randomBytes, scryptSync } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
 import net from 'node:net';
 import { join } from 'node:path';
-import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
   eventually,
@@ -17,8 +17,8 @@ import {
 } from '../fixtures/web-panel';
 
 const file = join(process.cwd(), 'tools/web-panel/users.mjs');
-let [Door, parseUsers]: any[] = [];
-beforeAll(async () => ({ Door, parseUsers } = await import(file)));
+let [Door, parseUsers, Sessions]: any[] = [];
+beforeAll(async () => ({ Door, parseUsers, Sessions } = await import(file)));
 /** With the least cost that it takes: where many passwords are tried one by one, what is looked at is the brake. */
 const doorOfAna = () => {
   const [cost, salt] = [16_384, randomBytes(16)];
@@ -168,6 +168,26 @@ describe('the door of the web panel', () => {
     const ana = await (await enter()).open();
     await ana.event('signedOut');
     expect(await ana.get('chats')).toEqual({ status: 401, error: 'signedOut' });
+  });
+
+  it('a call that is on keeps its session one more hour, and not without end', () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      const sessions = new Sessions(60_000, 10);
+      const token = sessions.open('ana');
+      const call = { call: true, signOut: vi.fn() };
+      sessions.find(token).pages.add(call);
+      vi.advanceTimersByTime(60_000 + 3_599_000);
+      sessions.sweep();
+      expect(sessions.find(token)).toBeDefined();
+      expect(call.signOut).not.toHaveBeenCalled();
+      vi.advanceTimersByTime(1_000);
+      sessions.sweep();
+      expect(sessions.find(token)).toBeUndefined();
+      expect(call.signOut).toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('whoever signs in ends the session that the browser had, and its other tabs come back with the new one', async () => {

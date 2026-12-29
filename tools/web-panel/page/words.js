@@ -34,6 +34,8 @@ const date = (time) =>
 export const hour = (time) => format('hour', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(time);
 export const shortDate = (time) => (daysAgo(time) === 0 ? hour(time) : (near(time) ?? date(time)));
 export const shortDay = (time) => format('date', { day: 'numeric', month: 'short' }).format(time);
+/** The day and the hour, of what the team wrote. */
+export const moment = (time) => `${near(time) ?? date(time)}, ${hour(time)}`;
 export const longDay = (time) =>
   near(time) ??
   format(isThisYear(time) ? 'day' : 'dayOfYear', {
@@ -75,4 +77,5 @@ export function summary({ type, text: raw }) {
   return text && type !== 'deleted' ? `${name}: ${text}` : name;
 }
 
-export const plain = (text) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+/** The same as the service does, to find the same. */
+export const plain = (text) => text.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase();

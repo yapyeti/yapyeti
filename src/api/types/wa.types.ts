@@ -28,6 +28,9 @@ export enum Events {
   GROUPS_UPSERT = 'groups.upsert',
   GROUPS_UPDATE = 'groups.update',
   GROUP_PARTICIPANTS_UPDATE = 'group-participants.update',
+  /** With dots alone, so that the name of its queue is the one made from its setting. So is the next one. */
+  GROUP_JOIN_REQUEST = 'group.join.request',
+  ACCOUNT_LIMITS_UPDATE = 'account.limits.update',
   CALL = 'call',
   TYPEBOT_START = 'typebot.start',
   TYPEBOT_CHANGE_STATUS = 'typebot.change-status',

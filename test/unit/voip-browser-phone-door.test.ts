@@ -118,7 +118,9 @@ describe('the door of the browser phone', () => {
 
     cookie = given.split(';')[0];
     const page = await openPage();
-    const scripts = ['phone', 'sound', 'texts', 'worklet', 'keypad', 'keypad-texts', 'scene'].map((name) => `/${name}.js`);
+    const scripts = ['phone', 'sound', 'texts', 'worklet', 'keypad', 'keypad-texts', 'scene'].map(
+      (name) => `/${name}.js`,
+    );
     const files = ['/', ...scripts, '/phone.css', '/scene.css', '/session'];
     const said = await Promise.all(
       files.map(async (path) => (await fetch(phone.url + path, { headers: { cookie } })).text()),
@@ -258,6 +260,18 @@ describe('the door of the browser phone', () => {
     expect(policy).not.toMatch(/unsafe|\*|data:|blob:/);
     for (const path of ['/phone.mjs', '/page/phone.js', '/../users.mjs', '/%2e%2e/users.mjs', '/.env', '/constructor'])
       expect((await fetch(phone.url + path)).status, path).toBe(404);
+  });
+
+  it('has the logo in place of its name, which is there once for who does not see it', () => {
+    const page = readFileSync('tools/voip-browser-phone/page/index.html', 'utf8');
+    const [title] = /<h1>.*?<\/h1>/s.exec(page);
+    const images = [...title.matchAll(/<img class="on-(\w+)" src="\/logo-(\w+)\.svg" alt=""/g)];
+    expect(images.map(([, behind, file]) => [behind, file])).toEqual([
+      ['light', 'light'],
+      ['dark', 'dark'],
+    ]);
+    expect(page.match(/data-text="title"/g)).toHaveLength(1);
+    expect(title).toContain('<span class="unseen" data-text="title"></span>');
   });
 
   it('gives every file that the page asks for, and the browser only keeps the font and the pictures', async () => {

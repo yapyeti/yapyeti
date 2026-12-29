@@ -8,6 +8,7 @@ import {
   GroupJid,
   GroupJoinApprovalDto,
   GroupJoinRequestsDto,
+  GroupJoinRulesDto,
   GroupPictureDto,
   GroupSendInvite,
   GroupSubjectDto,
@@ -92,11 +93,20 @@ export class GroupController {
   }
 
   public async joinRequests({ instanceName }: InstanceDto, { groupJid }: GroupJid) {
-    return await featureOf(this.waMonitor, instanceName, 'extras').groupJoinRequests(groupJid);
+    return await featureOf(this.waMonitor, instanceName, 'joinRequests').list(groupJid);
   }
 
   public async updateJoinRequests({ instanceName }: InstanceDto, update: GroupJoinRequestsDto) {
-    return await featureOf(this.waMonitor, instanceName, 'extras').updateGroupJoinRequests(update);
+    const { groupJid, action, participants } = update;
+    return await featureOf(this.waMonitor, instanceName, 'joinRequests').answer(groupJid, action, participants);
+  }
+
+  public async joinRules({ instanceName }: InstanceDto) {
+    return await featureOf(this.waMonitor, instanceName, 'joinRules').read();
+  }
+
+  public async updateJoinRules({ instanceName }: InstanceDto, rules: GroupJoinRulesDto) {
+    return await featureOf(this.waMonitor, instanceName, 'joinRules').save(rules);
   }
 
   public async updateJoinApproval({ instanceName }: InstanceDto, update: GroupJoinApprovalDto) {

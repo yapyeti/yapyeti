@@ -2,7 +2,7 @@ import { cancellation } from '@api/services/send-pace';
 import { BadRequestException } from '@exceptions';
 import { Boom } from '@hapi/boom';
 import { answeredInTime } from '@utils/answeredInTime';
-import { throwBeforeChange, throwWhatsAppError, whatsappFailure } from '@utils/whatsappError';
+import { throwBeforeChange, throwWhatsAppError, WhatsAppFailure, whatsappFailure } from '@utils/whatsappError';
 import type { GroupMetadata } from 'baileys';
 import {
   AnyMessageContent,
@@ -28,6 +28,17 @@ export type FeatureDependencies = {
   groupMetadata: (groupJid: string) => Promise<GroupMetadata | null>;
   /** Stores and announces a message already sent. It never fails: an error here would invite sending it twice. */
   recordSent: (message: WAMessage, options: { chatwoot: boolean }) => Promise<Record<string, any>>;
+  /** The next three only read what is stored here: WhatsApp is not asked. A group read long ago does not count. */
+  groupAtHand: (groupJid: string) => Promise<GroupMetadata | undefined>;
+  knownLidOf: (phone: string) => Promise<string | null>;
+  phoneOfLid: (lid: string) => Promise<string | null>;
+  /** Stores which phone each LID is. It never fails: the next time that WhatsApp says it will do. */
+  rememberAddresses: (pairs: { lid: string; pn: string }[]) => Promise<void>;
+  /**
+   * The rules to join do not let in whoever an administrator turns away. Said before asking WhatsApp for it, because the
+   * answer may not come. It never fails. `groupJid` is null when they are taken out of several, and nobody knows which.
+   */
+  turnedAway: (groupJid: string | null, people: { lid: string | null; phone: string | null }[]) => Promise<void>;
 };
 
 export type Confirmation = {
@@ -40,14 +51,19 @@ export type Confirmation = {
 export abstract class WhatsAppFeature {
   constructor(protected readonly deps: FeatureDependencies) {}
 
-  protected async run<T>(action: string, operation: (client: WASocket) => Promise<T>): Promise<T> {
+  /** `adviceFor` says what to do after a failure, when there is something to say. */
+  protected async run<T>(
+    action: string,
+    operation: (client: WASocket) => Promise<T>,
+    adviceFor?: (failure: WhatsAppFailure) => string | undefined,
+  ): Promise<T> {
     const client = this.connectedClient();
     try {
       return await operation(client);
     } catch (error) {
       // Suspended by the send limits: nothing was asked to WhatsApp.
       if (/^Envio suspenso/.test(error?.message)) throw new BadRequestException(action, error.message);
-      throwWhatsAppError(action, error);
+      throwWhatsAppError(action, error, undefined, adviceFor);
     }
   }
 

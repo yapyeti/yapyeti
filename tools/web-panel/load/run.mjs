@@ -1,5 +1,5 @@
-// The panel under load: k6 plays the people who sign in, read and answer, and this file the open pages, the ones that do not
-// read, and whoever writes to the account. YapYeti is the simulated one of test/support, so what is measured is the panel.
+// The panel under load: k6 plays the people who sign in, read, answer and write on the cards, and this file the open pages, the
+// ones that do not read, and whoever writes to the account. YapYeti is the simulated one of test/support, so what is measured is the panel.
 // Ends with 1 if a limit is passed, here or in load.js.
 //
 //   node tools/web-panel/load/run.mjs
@@ -12,10 +12,13 @@ import { once } from 'node:events';
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import net from 'node:net';
 import { dirname, join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 
 import { INSTANCE, KEY, startYapYeti } from '../../../test/support/simulated-yapyeti.mts';
+import { Cards } from '../cards.mjs';
+import { People } from '../people.mjs';
 import { userLine } from '../users.mjs';
 
 // The container has 512 MB.
@@ -24,6 +27,10 @@ const PEOPLE = 20;
 const PAGES_PER_PERSON = 6; // with the ones that do not read, 140 of the 200 that fit
 const SILENT = 20;
 const CHATS = 400;
+/** The ones who have no chat too: a card stays when the chat is an old one. */
+const CARDS = 5_000;
+const LABELS = 20;
+const MAX_START_MS = 5_000;
 const WRITE_EVERY_MS = 250;
 /** The panel asks each 3 seconds. */
 const MAX_LATE_MS = 5_000;
@@ -35,6 +42,7 @@ const OUT = join(HERE, '.out');
 const PORT = Number(process.env.LOAD_PORT ?? 28741);
 const PANEL = `http://localhost:${PORT}`;
 const DURATION = process.env.DURATION ?? '10m';
+const DATA_DIR = join(OUT, 'data');
 const PASSWORD = randomBytes(16).toString('hex');
 const PHOTO = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), randomBytes(150_000)]);
 const VIDEO = randomBytes(15 * 1_048_576);
@@ -81,9 +89,37 @@ function fill() {
   api.files[video.key.id] = VIDEO;
 }
 
+/** Before the panel starts, as only one can use the file. */
+function fillCards() {
+  const cards = new Cards({ folder: DATA_DIR, instance: INSTANCE, people: new People(), log: console.log });
+  const labels = Array.from({ length: LABELS }, (_, i) => cards.makeLabel(`Label ${i}`).id);
+  let notes = 0;
+  for (let i = 0; i < CARDS; i++) {
+    // Each other one with the two addresses.
+    const address = `${numberOf(i)}@s.whatsapp.net`;
+    const name = `Person ${i}`;
+    if (i % 2) cards.people.join(address, `2000000000${String(i).padStart(5, '0')}@lid`);
+    for (let label = 0; label <= i % 3; label++) cards.putLabel(address, labels[(i + label) % LABELS], name);
+    for (let note = 0; note < 1 + (i % 4); note++, notes++) {
+      const text = `note ${note} of ${name}. `.repeat(1 + (i % 50));
+      cards.addNote(address, { id: `seeded-${i}-${note}-xxxxxxxx`, text, by: `person${i % PEOPLE}`, name });
+    }
+  }
+  cards.close();
+  return notes;
+}
+
 // ---- the pages
 
 const latenesses = [];
+/** What the pages were told of each note, by its id: every version, and whether it was deleted. */
+const notesTold = new Map();
+function takeNote({ id, version, text, isDeleted }) {
+  const told = notesTold.get(id) ?? { versions: new Map(), isDeleted: false };
+  if (isDeleted) told.isDeleted = true;
+  else told.versions.set(version, text);
+  notesTold.set(id, told);
+}
 let events = 0;
 let isOver = false;
 const signIn = async (user) => {
@@ -110,6 +146,7 @@ async function openPage(cookie, leaving) {
       events++;
       const [, at] = /^event: message\n.*"text":"written at (\d+)/.exec(part) ?? [];
       if (at) latenesses.push(Date.now() - Number(at));
+      if (part.startsWith('event: note\n')) takeNote(JSON.parse(part.slice(part.indexOf('data: ') + 6)).note);
     }
   }
   if (!isOver) failures.push('a page was cut');
@@ -122,8 +159,9 @@ async function openSilent(cookie) {
   socket.write(`GET /api/events HTTP/1.1\r\nHost: localhost\r\nCookie: ${cookie}\r\n\r\n`);
   return socket;
 }
+let sentToThem = 0;
 async function write() {
-  for (let i = 0; !isOver; i++) {
+  for (let i = 0; !isOver; i++, sentToThem++) {
     const from = numberOf(i % CHATS);
     api.unread[`${from}@s.whatsapp.net`] = 1;
     api.add({ conversation: `written at ${Date.now()} ${'x'.repeat(500)}` }, { from, name: `Person ${i % CHATS}` });
@@ -133,8 +171,10 @@ async function write() {
 
 try {
   fill();
+  const seeded = fillCards();
   const people = Array.from({ length: PEOPLE }, (_, i) => `person${i}`);
   const lines = await Promise.all([...people, 'silent0', 'silent1'].map((name) => userLine(name, PASSWORD)));
+  const startedPanelAt = Date.now();
   const panel = run(
     'panel',
     process.execPath,
@@ -147,12 +187,15 @@ try {
       PANEL_USERS: lines.join(','),
       PANEL_OWNERS: 'person0',
       PORT: String(PORT),
+      DATA_DIR,
     },
   );
   while (!panel.log.includes('panel on port')) {
     if (panel.exitCode !== null) throw new Error(`the panel did not start: ${panel.log}`);
     await sleep(100);
   }
+  const startMs = Date.now() - startedPanelAt;
+  limit(`the start with ${CARDS} cards, in ms`, startMs, startMs < MAX_START_MS);
 
   const leaving = new AbortController();
   for (const person of people) {
@@ -186,11 +229,12 @@ try {
 
   const pages = PEOPLE * PAGES_PER_PERSON;
   const late = percentile(latenesses, 0.95);
-  const expected = Math.floor(seconds / (WRITE_EVERY_MS / 1_000)) * pages * 0.8;
+  // All of them, but the last ones, which were still on their way.
+  const onTheirWay = Math.ceil(MAX_LATE_MS / WRITE_EVERY_MS);
   limit(
-    `messages that reached the ${pages} pages, of ${Math.floor(expected / 0.8)}`,
+    `messages that reached the ${pages} pages, of ${sentToThem * pages}`,
     latenesses.length,
-    latenesses.length > expected,
+    latenesses.length >= (sentToThem - onTheirWay) * pages,
   );
   limit('how late they were, in ms (95 %)', late, late < MAX_LATE_MS);
   const newest = api.requests
@@ -217,6 +261,29 @@ try {
   writeFileSync(join(OUT, 'memory.json'), JSON.stringify(samples));
   leaving.abort();
   silent.forEach((socket) => socket.destroy());
+
+  if (panel.exitCode === null) {
+    panel.kill('SIGTERM');
+    await once(panel, 'exit');
+  }
+  const file = new DatabaseSync(join(DATA_DIR, 'cards.sqlite'), { readOnly: true });
+  const kept = new Map(
+    file
+      .prepare('SELECT id, version, text FROM notes')
+      .all()
+      .map((note) => [note.id, note]),
+  );
+  file.close();
+  const isRight = ([id, { versions, isDeleted }]) => {
+    const note = kept.get(id);
+    if (isDeleted || !note) return isDeleted && !note;
+    return versions.size === note.version && versions.get(note.version) === note.text;
+  };
+  const written = [...notesTold].filter(([, { versions }]) => versions.has(1));
+  const wrong = [...notesTold].filter((told) => !isRight(told)).length;
+  limit(`notes that are not in the file as the pages were told, of ${notesTold.size}`, wrong, wrong === 0);
+  const left = seeded + written.filter(([, { isDeleted }]) => !isDeleted).length;
+  limit(`notes in the file, of ${left}`, kept.size, kept.size === left && written.length > 20);
 } catch (error) {
   failures.push(error.message);
 } finally {
