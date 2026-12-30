@@ -1460,10 +1460,14 @@ export class BaileysStartupService extends ChannelStartupService {
    * `undefined`, otherwise Baileys resends whatever comes back.
    */
   private async getMessageForBaileys(key: proto.IMessageKey): Promise<proto.IMessage | undefined> {
+    if (key.fromMe && key.remoteJid === 'status@broadcast' && !(await this.mayReadStatus(key))) return undefined;
+
     const stored = (await this.getMessage(key, true, true)) as proto.IWebMessageInfo | undefined;
     if (!stored?.message || !!stored.key?.fromMe !== !!key.fromMe) {
       return undefined;
     }
+    // Baileys asks here for what it forgot when it was deleted: it is not sent again.
+    if ((stored.key as any).deleted || (stored as any).status === 'DELETED') return undefined;
 
     // In a chat with disappearing messages it came outside the content.
     const messageSecret = (stored.message.messageContextInfo?.messageSecret ??
@@ -1476,6 +1480,21 @@ export class BaileysStartupService extends ChannelStartupService {
       ...stored.message,
       messageContextInfo: { ...stored.message.messageContextInfo, messageSecret: Buffer.from(messageSecret, 'base64') },
     };
+  }
+
+  private statusAudienceKey(id: string) {
+    return `status_audience_${this.instanceId}_${id}`;
+  }
+
+  /**
+   * A retry of a status names who asks for it. After a restart Baileys no longer knows who the status was for, and would
+   * send it to whoever asks. Without `participant` it is not a retry, but the secret of a vote or a reaction.
+   */
+  private async mayReadStatus(key: proto.IMessageKey) {
+    if (!key.participant) return true;
+    const own = [this.client.user?.id, this.client.user?.lid];
+    const audience: string[] = (await this.baileysCache.get(this.statusAudienceKey(key.id))) ?? [];
+    return (await this.compareAddresses([...own, ...audience], [key.participant])) === true;
   }
 
   /**
@@ -4117,6 +4136,8 @@ export class BaileysStartupService extends ChannelStartupService {
         );
 
         msgId = firstMessage.key.id;
+        // As long as a status lasts.
+        await this.baileysCache.set(this.statusAudienceKey(msgId), jidList, 60 * 60 * 24);
       }
 
       if (batches.length === 0) return firstMessage;

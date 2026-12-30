@@ -1,5 +1,6 @@
 import { spawnSync } from 'child_process';
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'fs';
+import { isBuiltin } from 'module';
 import { tmpdir } from 'os';
 import { join, resolve } from 'path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -844,14 +845,13 @@ describe('with the numbers hidden', () => {
     expect((await reading(await hiding(), messageFrom(OWNER, text)))[0].text).toBe(text);
   });
 
-  it.each([
-    '10:30 ........ 25 €\n11:30 ........ 30 €',
-    '10:30\n11:30\n12:30',
-    '$ 1200\n$ 1300\n\n10 %\n\n20 %',
-  ])('the lines of a list are not joined in one number: %j', (text) => {
-    expect(hideNumbers(text)).toBe(text);
-    expect(hideNumbers(`+1 555 010 0666\n${text}`)).toBe(`…0666\n${text}`);
-  });
+  it.each(['10:30 ........ 25 €\n11:30 ........ 30 €', '10:30\n11:30\n12:30', '$ 1200\n$ 1300\n\n10 %\n\n20 %'])(
+    'the lines of a list are not joined in one number: %j',
+    (text) => {
+      expect(hideNumbers(text)).toBe(text);
+      expect(hideNumbers(`+1 555 010 0666\n${text}`)).toBe(`…0666\n${text}`);
+    },
+  );
 
   it('the last four digits are whole, also in the alphabets that need two characters for each', () => {
     expect(hideNumbers('1555010066\u{1e956}')).toBe('…066\u{1e956}');
@@ -928,4 +928,20 @@ it('reads a number, or a text full of them, in a time in line with its length', 
   withoutHidden('\u200d\u200b\ufe0f'.repeat(300_000));
   expect(performance.now() - start).toBeLessThan(3_000);
   expect(existsSync(env.YAPYETI_SENT_LOG)).toBe(false);
+});
+
+it('asks npm for everything that it loads, and takes the SDK of this repository when it is here', () => {
+  const read = (path: string) => JSON.parse(readFileSync(path, 'utf8'));
+  const { dependencies } = read('tools/mcp-server/package.json');
+  const code = readdirSync('tools/mcp-server/src').map((name) => readFileSync(`tools/mcp-server/src/${name}`, 'utf8'));
+  const loaded = code
+    .flatMap((text) => [...text.matchAll(/(?:from|import) '((?:@[^/']+\/)?[^./'][^/']*)/g)].map(([, name]) => name))
+    .filter((name) => !isBuiltin(name));
+  expect(Object.keys(dependencies).sort()).toEqual([...new Set(loaded)].sort());
+
+  // With another version here, `npm ci` would look for the SDK in npm.
+  const { packages } = read('tools/mcp-server/package-lock.json');
+  const { version } = read('sdk/typescript/package.json');
+  expect(packages['node_modules/@yapyeti/sdk']).toEqual({ resolved: '../../sdk/typescript', link: true });
+  expect([dependencies['@yapyeti/sdk'], packages['../../sdk/typescript'].version]).toEqual([version, version]);
 });

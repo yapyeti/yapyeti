@@ -1,5 +1,29 @@
 <!-- Modified by the YapYeti contributors, 2026. Based on Evolution API 2.4.0. -->
 
+# 3.2.1
+
+YapYeti now has a published image: **you can install it without building anything**, with one compose file and a `.env`. The server works as in 3.2.0.
+
+**Coming from 3.2.0**, nothing changes if you go on building it yourself. To move to the published image without losing data, follow [Docker](docs/docker.md#move-from-a-build-of-your-own-to-the-image). **If you use calls, read [Calls](docs/docker.md#calls) first: the published image does not carry them**, and you add them on your machine with one more file.
+
+### Added
+
+- **The image `ghcr.io/yapyeti/yapyeti`, for amd64**, with `docker-compose.image.yaml` to install it. It is for PostgreSQL: for MySQL or an ARM64 computer, build it yourself.
+- **`docker-compose.calls.yaml`**, which adds WhatsApp calls to the published image on your machine, installing from npm the separate packages that they need.
+- The image carries the licence texts of what is inside, and each release the source of what its licences ask for.
+- The SDK for TypeScript and the MCP server install as packages from their folders.
+
+### Security
+
+- **[Baileys 7.3.1](https://github.com/WhiskeySockets/Baileys/releases/tag/v7.3.1), with its security fixes.**
+- The Docker image takes the security fixes of Alpine Linux when it is built.
+
+### Changed
+
+- **FFmpeg is built in the image without its GPL parts and without network support.** It converts voice notes and audios and takes the thumbnails of videos as before. If you ran `ffmpeg` or `ffprobe` inside the container for something of your own, `ffprobe` is no longer there and `ffmpeg` has no network. If you build the image yourself, the first build of 3.2.1 compiles it: about 10 minutes more on four cores.
+- **The Docker image no longer has `npm`, `yarn` nor `corepack`,** and starts the server with `node`. If a compose file or a script of yours runs one of them inside the container, such as `npm run start:prod` as the command, run `node --network-family-autoselection-attempt-timeout=1000 dist/main.js` instead. The `tar` that `npm` carries has known flaws that no release of `npm` fixes yet.
+- Without the packages of the calls, an instance with `VOIP_ENABLED=true` says what is missing instead of failing with the name of a module.
+
 # 3.2.0
 
 The panel in the browser has a card for each person and calls, and there is a connector for a CRM. They run apart, and whoever does not install them notices nothing. **The server has something new too**: it says who asks to join a group and what limits WhatsApp puts on an account, and an instance can have the permission to change who it can call. What acts by itself, as the rules to accept people or to stop new chats, is off until you turn it on. The rest works as in 3.1.0, except what is under Changed and Fixed.

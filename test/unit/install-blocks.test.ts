@@ -13,7 +13,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { text } from 'node:stream/consumers';
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -180,6 +180,51 @@ describe.each(Object.keys(shells).filter(installed))(
       await paste(shell, install());
 
       expect(contentOf(here)).toEqual({});
+    });
+
+    const published = () => blockWith('README.md', 'releases/latest/download', 'mkdir yapyeti');
+    const download = () => {
+      const stub = [
+        '#!/bin/sh',
+        'echo "$PWD: curl $*" >> "$CALLS"',
+        '[ "$FAILS" != curl ] || exit 22',
+        'while [ $# -gt 2 ]; do if [ "$1" = -o ]; then out=$2; url=$3; fi; shift; done',
+        '[ -n "$out" ] || exit 0',
+        `case $url in */env.example) cat '${resolve('.env.example')}' ;; *) echo services: ;; esac > "$out"`,
+      ];
+      write(join(root, 'bin'), { curl: `${stub.join('\n')}\n` });
+      chmodSync(join(root, 'bin/curl'), 0o755);
+    };
+
+    it('without building, leave a new installation with its own keys', async () => {
+      download();
+      const { folder, errors } = await paste(shell, published());
+      const file = join(here, 'yapyeti/.env');
+      const written = readFileSync(file, 'utf8');
+      const keys = ['AUTHENTICATION_API_KEY', 'POSTGRES_PASSWORD'].map(
+        (name) => new RegExp(`^${name}=([0-9a-f]{64})$`, 'm').exec(written)?.[1],
+      );
+
+      expect(keys.filter(Boolean), errors).toHaveLength(2);
+      expect(new Set(keys).size).toBe(2);
+      expect(statSync(file).mode & 0o777).toBe(0o600);
+      expect(readdirSync(join(here, 'yapyeti')).sort()).toEqual(['.env', 'docker-compose.yaml']);
+      expect(calls()).toContain(`${join(here, 'yapyeti')}: docker compose up -d --wait`);
+      expect(folder).toBe(join(here, 'yapyeti'));
+    });
+
+    it.each([
+      ['the folder already exists', () => write(join(here, 'yapyeti'), foreign), {}],
+      ['the download fails', () => {}, { FAILS: 'curl' }],
+    ])('without building, start nothing and keep what there was if %s', async (_, prepare, extra) => {
+      download();
+      write(here, foreign);
+      prepare();
+      const before = contentOf(here);
+      await paste(shell, published(), extra);
+
+      expect(contentOf(here)).toEqual(before);
+      expect(calls()).not.toContain(': docker ');
     });
 
     it('do not start a build that failed', async () => {

@@ -5,7 +5,7 @@ bring the text in `node_modules/<package>`.
 
 ## Baileys and baileys-voip
 
-`patches/baileys+7.3.0.patch` and `patches/baileys-voip+0.1.3.patch` contain parts of
+`patches/baileys+7.3.1.patch` and `patches/baileys-voip+0.1.3.patch` contain parts of
 [Baileys](https://github.com/WhiskeySockets/Baileys) and of `baileys-voip`, changed as `patches/README.md` tells. Both
 have this license, and so does `baileys-core`, which Baileys downloads and whose package comes without the text (the ones
 of its components are in its `THIRD_PARTY_LICENSES.md`):

@@ -1,0 +1,108 @@
+{
+  "@aws-sdk/credential-provider-http": [
+    "npm/aws-sdk.txt"
+  ],
+  "@aws-sdk/credential-provider-login": [
+    "npm/aws-sdk.txt"
+  ],
+  "@aws-sdk/nested-clients": [
+    "npm/aws-sdk.txt"
+  ],
+  "@esbuild/": [
+    "npm/esbuild.txt"
+  ],
+  "@figuro/chatwoot-sdk": [
+    "npm/chatwoot-sdk.txt"
+  ],
+  "@img/sharp-libvips-": [
+    "libvips/",
+    "lgpl-3.0.txt",
+    "lgpl-2.1.txt",
+    "mpl-2.0.txt"
+  ],
+  "@nodable/entities": [
+    "npm/nodable.txt"
+  ],
+  "@prisma/dev": [
+    "npm/prisma-dev.txt"
+  ],
+  "@radix-ui/react-compose-refs": [
+    "npm/radix.txt"
+  ],
+  "@radix-ui/react-use-layout-effect": [
+    "npm/radix.txt"
+  ],
+  "@redis/": [
+    "npm/node-redis.txt"
+  ],
+  "redis": [
+    "npm/node-redis.txt"
+  ],
+  "@rollup/rollup-": [
+    "npm/rollup.txt"
+  ],
+  "@sentry-internal/server-utils": [
+    "npm/sentry.txt"
+  ],
+  "@wasm-audio-decoders/common": [
+    "npm/wasm-audio-decoders.txt"
+  ],
+  "@wasm-audio-decoders/flac": [
+    "npm/wasm-audio-decoders.txt",
+    "npm/libflac.txt",
+    "npm/libogg.txt"
+  ],
+  "@wasm-audio-decoders/ogg-vorbis": [
+    "npm/wasm-audio-decoders.txt",
+    "npm/libvorbis.txt",
+    "npm/libogg.txt"
+  ],
+  "@wasm-audio-decoders/opus-ml": [
+    "npm/wasm-audio-decoders.txt",
+    "npm/libopus.txt"
+  ],
+  "agent-base": [
+    "npm/agent-base.txt"
+  ],
+  "https-proxy-agent": [
+    "npm/https-proxy-agent.txt"
+  ],
+  "mpg123-decoder": [
+    "npm/wasm-audio-decoders.txt",
+    "npm/mpg123.txt",
+    "lgpl-2.1.txt"
+  ],
+  "node-wav": [
+    "npm/node-wav.txt"
+  ],
+  "ogg-opus-decoder": [
+    "npm/wasm-audio-decoders.txt",
+    "npm/libopus.txt",
+    "npm/libogg.txt"
+  ],
+  "omggif": [
+    "npm/omggif.txt"
+  ],
+  "opus-decoder": [
+    "npm/wasm-audio-decoders.txt",
+    "npm/libopus.txt"
+  ],
+  "parse-bmfont-ascii": [
+    "npm/parse-bmfont.txt"
+  ],
+  "pg-types": [
+    "npm/pg-types.txt"
+  ],
+  "pgpass": [
+    "npm/pgpass.txt"
+  ],
+  "postgres": [
+    "npm/postgres.txt"
+  ],
+  "remeda": [
+    "npm/remeda.txt"
+  ],
+  "tr46": [
+    "npm/tr46.txt"
+  ]
+}

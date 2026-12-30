@@ -1,9 +1,10 @@
 # Modified by the YapYeti contributors, 2026. Based on Evolution API 2.4.0.
 name: Publish the image
 
-# Only by hand, and only from the tag of a version. The installation builds its own image, so none has to be published.
-# Do not publish an image until THIRD_PARTY_NOTICES.md lists the licenses of what it contains (ffmpeg, libvips and
-# others) and where their source is. That list does not exist yet.
+# Only by hand, and only from the tag of a version.
+# The image goes without the packages of the calls, and carries the licences of what it has inside: Docker/image says
+# where their source is. When this ends, attach to the release the files of the run: the two compose files, pinned to the
+# digest of the image, and the source archive that the licences ask for.
 on:
   workflow_dispatch:
 
@@ -38,18 +39,8 @@ jobs:
             exit 1
           fi
 
-      - name: Set up QEMU
-        uses: docker/setup-qemu-action@c7c53464625b32c7a7e944ae62b3e17d2b600130 # v3.7.0
-
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3.12.0
-
-      - name: Log in to GHCR
-        uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3.7.0
-        with:
-          registry: ${{ env.REGISTRY }}
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: See if this is the newest version
         id: newest
@@ -69,19 +60,83 @@ jobs:
             type=semver,pattern={{version}}
             type=semver,pattern={{major}},enable=${{ steps.newest.outputs.newest == 'true' }}
 
+      # Before anything is public: the same build for one architecture, and a look inside.
+      - name: Build to look inside
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
+        with:
+          context: .
+          load: true
+          build-args: INCLUDE_CALLS=false
+          tags: yapyeti:check
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Check what the image carries
+        run: |
+          docker run --rm --entrypoint sh yapyeti:check -euc '
+            for gone in node_modules/baileys-voip node_modules/node-datachannel node_modules/@node-datachannel \
+              node_modules/elkjs .env manager/dist /usr/local/lib/node_modules/npm /usr/local/bin/npm; do
+              [ ! -e "$gone" ] || { echo "::error::$gone is in the image"; exit 1; }
+            done
+            [ -s licenses/npm.md ]
+            [ -s licenses/alpine.txt ]
+            [ -s licenses/nodejs.txt ]
+            sh Docker/image/check-texts.sh
+            ffmpeg -hide_banner -L | grep -q "GNU Lesser General Public"
+          '
+
+      - name: Collect the source that the licences ask for
+        run: |
+          mkdir -p release
+          Docker/image/sources.sh yapyeti:check "release/yapyeti-${GITHUB_REF_NAME#v}-sources.tar"
+
+      - name: Log in to GHCR
+        uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3.7.0
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # Who installed that version pinned it by its tag or its digest: it does not change under them.
+      - name: Refuse to replace a published version
+        env:
+          IMAGE: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
+        run: |
+          if docker buildx imagetools inspect "$IMAGE:${GITHUB_REF_NAME#v}" > /dev/null 2>&1; then
+            echo "::error::${GITHUB_REF_NAME#v} is already published"
+            exit 1
+          fi
+
       - name: Build and push
         id: build-and-push
         uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
         with:
           context: .
           push: true
-          platforms: linux/amd64,linux/arm64
+          # Only what somebody has installed and started: nobody has yet for ARM64.
+          platforms: linux/amd64
+          build-args: INCLUDE_CALLS=false
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
-      - name: Image digest
+      - name: Pin the compose files to the image
         env:
           DIGEST: ${{ steps.build-and-push.outputs.digest }}
-        run: echo "$DIGEST"
+          IMAGE: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
+        run: |
+          version=${GITHUB_REF_NAME#v}
+          sed "s|ghcr.io/yapyeti/yapyeti:$version|$IMAGE:$version@$DIGEST|" docker-compose.image.yaml > release/docker-compose.yaml
+          sed "s|ghcr.io/yapyeti/yapyeti:$version|$IMAGE:$version@$DIGEST|" docker-compose.calls.yaml > release/docker-compose.calls.yaml
+          grep -q "@$DIGEST" release/docker-compose.yaml
+          grep -q "@$DIGEST" release/docker-compose.calls.yaml
+          cp .env.example release/env.example
+          echo "Image digest: $DIGEST" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Keep the files of the release
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: release-files
+          path: release/
+          if-no-files-found: error

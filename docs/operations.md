@@ -60,7 +60,8 @@ export BACKUP="$HOME/yapyeti-backup-$(date +%Y%m%d-%H%M)"
   docker run --rm --volumes-from yapyeti_api -v "$BACKUP":/backup alpine tar -C /evolution -czf /backup/files.tgz instances recordings
   cp .env "$BACKUP"
   cp docker-compose.override.yaml "$BACKUP" 2> /dev/null || true
-  git rev-parse HEAD > "$BACKUP/version"
+  git rev-parse HEAD > "$BACKUP/version" 2> /dev/null || true
+  docker inspect -f '{{.Config.Image}}' yapyeti_api > "$BACKUP/image"
   docker compose exec -T evolution-postgres pg_restore -f /dev/null < "$BACKUP/database.dump"
   tar -tzf "$BACKUP/redis.tgz" > /dev/null
   tar -tzf "$BACKUP/files.tgz" > /dev/null
@@ -87,7 +88,8 @@ It **deletes what there is now** and leaves what there was. If you may still wan
 
 **On a new server**, first run `docker compose down` in the old one, without `-v`, and do not start it again: two servers with the
 same session close it. Then download YapYeti as in the README, put the `.env` of the copy in its folder instead of a new one, and
-the `docker-compose.override.yaml` if there is one, and run `docker compose build`.
+the `docker-compose.override.yaml` if there is one, and run `docker compose build`. With the published image there is nothing to
+build.
 
 Write the folder of your copy in the first line. The block reads the whole copy before it deletes anything, and stops at the
 first error:
@@ -119,6 +121,8 @@ export BACKUP="$HOME/yapyeti-backup-YYYYMMDD-HHMM"
 - With `copy good` and **without `restored`**, it stopped halfway. Do not start the API: solve the error and run the block again.
 
 ## Update
+
+These steps are for an image that you build. With the published one, see [Docker](docker.md#update).
 
 1. Read the [CHANGELOG](../CHANGELOG.md), above all its upgrade notes.
 2. [Make a copy](#make-a-copy). It is the way back.
@@ -161,8 +165,8 @@ Then say that the migration has to be done again. Write in the first line the on
 
 ```bash
 MIGRATION=20261223201000_add_message_session_index
-docker compose run --rm --no-deps -e PRISMA_MIGRATIONS_DIR=./prisma/postgresql-migrations --entrypoint npx api \
-  prisma migrate resolve --rolled-back "$MIGRATION" --schema ./prisma/postgresql-schema.prisma
+docker compose run --rm --no-deps -e PRISMA_MIGRATIONS_DIR=./prisma/postgresql-migrations --entrypoint node_modules/.bin/prisma api \
+  migrate resolve --rolled-back "$MIGRATION" --schema ./prisma/postgresql-schema.prisma
 docker compose up -d
 ```
 
@@ -172,7 +176,8 @@ project, that is [Go back](from-evolution-api.md#go-back), and not the steps abo
 ### Security fixes of the system
 
 The image is built with the packages of the day. Build it again now and then, also without a new version, to get the security
-fixes of the system: `docker compose build --pull --no-cache` and `docker compose up -d --wait`.
+fixes of the system: `docker compose build --pull --no-cache` and `docker compose up -d --wait`. The published image is not
+built again: its fixes come with the next version.
 
 ## Logs
 

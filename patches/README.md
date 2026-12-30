@@ -14,7 +14,7 @@ An offer must never update the shared LID map or migrate a Signal session. Keep
 the normal Baileys identity discovery paths. Recheck this invariant and test
 a first-time caller with permission before removing the patch on an upgrade.
 
-The baileys 7.3.0 patch brings two upstream fixes merged after that release, taken from the upstream sources:
+The baileys patch, now on 7.3.1, brings two upstream fixes that no release has yet, taken from the upstream sources:
 
 - WhiskeySockets/Baileys#3292: `newsletterFetchMessages` asks for the posts as WhatsApp Web does. Its changes to
   `newsletterMetadata` are left out.
@@ -30,6 +30,10 @@ empty catalog, and these requests do not follow redirects, since their body carr
 It also makes a copy apart of the secret of each message that Baileys keeps in memory, the last 1024 of each connection.
 Taken with `Buffer.from`, each 32 bytes kept a whole block that Node shares, of 64 KB since 24.18: up to 64 MB an
 account. `test/unit/message-secret-memory.test.ts` covers it. Keep it on an upgrade until a release does the same.
+
+It also adds up who got a status that goes in several sends with the same id, as the API sends it, ten people at a time.
+Baileys 7.3.1 only answers a retry of those that it has written down, and each send wrote over the one before.
+`test/unit/baileys-status-retry.test.ts` covers it. Keep it on an upgrade until a release does the same.
 
 The `WA|...` token in it is the public one WhatsApp Web ships to every browser, not a secret of ours. The type
 declarations are not patched, so `before` is missing from them. Remove the upstream part when upgrading to a release with

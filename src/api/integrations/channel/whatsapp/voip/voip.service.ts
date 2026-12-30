@@ -295,6 +295,7 @@ export class VoipCallService {
   private manager?: VoipCallManager;
   private backend?: VoipBackend;
   private ready?: Promise<void>;
+  private loadFailure?: string;
   private generation = 0;
   private readonly entries = new Map<string, CallEntry>();
   private settingsLoaded?: Promise<void>;
@@ -366,6 +367,7 @@ export class VoipCallService {
     const generation = ++this.generation;
     const previous = this.manager;
     this.manager = undefined;
+    this.loadFailure = undefined;
     // Without its socket the engine cannot call, and it says nothing of the calls it drops.
     (sock as Partial<WASocket>).ev?.on('connection.update', ({ connection }) => {
       if (connection !== 'close' || generation !== this.generation) return;
@@ -386,6 +388,7 @@ export class VoipCallService {
         this.options.logger.info('VoIP call manager attached');
       })
       .catch((error) => {
+        if (generation === this.generation) this.loadFailure = `VoIP engine failed to load: ${error?.message ?? error}`;
         this.options.logger.error(`VoIP engine failed to load: ${error?.message ?? error}`);
         this.emit('voip.error', { error: `engine failed to load: ${error?.message ?? error}` });
       });
@@ -883,7 +886,9 @@ export class VoipCallService {
   private async requireManager(): Promise<VoipCallManager> {
     this.requireEnabled();
     await this.ready;
-    if (!this.manager) throw new BadRequestException('VoIP is not connected: the instance has no WhatsApp session');
+    if (!this.manager) {
+      throw new BadRequestException(this.loadFailure ?? 'VoIP is not connected: the instance has no WhatsApp session');
+    }
     return this.manager;
   }
 

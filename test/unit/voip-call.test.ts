@@ -84,6 +84,22 @@ describe('VoipCallService', () => {
     expect(await caught(() => voip.place('34600000000@s.whatsapp.net'))).toMatchObject({ status: 400 });
   });
 
+  it('says why it cannot call when the engine did not load, and forgets it on the next socket', async () => {
+    loadBackend.mockRejectedValueOnce(new Error('calls need the packages baileys-voip and node-datachannel'));
+    const voip = service();
+    voip.setSettings({ limits: { allowedDestinations: ['*'] } });
+    voip.attach({ fake: 'socket' });
+
+    expect(await caught(() => voip.place('34600000000@s.whatsapp.net'))).toMatchObject({
+      status: 400,
+      message: [expect.stringContaining('VoIP engine failed to load: calls need the packages baileys-voip')],
+    });
+    expect(voip.connected).toBe(false);
+
+    voip.attach({ fake: 'socket' });
+    await vi.waitFor(() => expect(voip.connected).toBe(true));
+  });
+
   it('refuses every action while disabled, before looking at the audio', async () => {
     const voip = service({ enabled: false });
     const bad = 'A' + '\n'.repeat(50_000) + '!';

@@ -8,10 +8,14 @@ Baileys
 /tools/mcp-server/dist
 /tools/mcp-server/node_modules
 /sdk/typescript/*.tgz
+/tools/mcp-server/*.tgz
 # Copied there when it is packed
 /sdk/typescript/LICENSE
 /sdk/typescript/NOTICE
 /sdk/typescript/TRADEMARKS.md
+/tools/mcp-server/LICENSE
+/tools/mcp-server/NOTICE
+/tools/mcp-server/TRADEMARKS.md
 
 /Docker/.env
 

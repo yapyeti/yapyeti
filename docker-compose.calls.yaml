@@ -1,0 +1,21 @@
+# Adds WhatsApp calls to the published image, on your machine: it installs from npm the two packages that the image does
+# not carry, in the versions and with the checksums of package-lock.json. They have their own licences.
+# Use it with docker-compose.image.yaml, naming both in COMPOSE_FILE in .env: see "Calls" in docs/docker.md.
+services:
+  api:
+    image: yapyeti-with-calls:3.2.1
+    # Never downloaded: it only exists where it is built.
+    pull_policy: build
+    build:
+      context: .
+      dockerfile_inline: |
+        # The image has no npm: it is lent by the Node image that it is built on, for this step only.
+        FROM node:24.24.0-alpine3.24@sha256:0a86784c21bbebb1d901d01fcfb06659da580c0d7e81a712d93e4fa2fb3a89f0 AS npm
+        FROM ghcr.io/yapyeti/yapyeti:3.2.1
+        USER root
+        RUN --mount=type=bind,from=npm,source=/usr/local/lib/node_modules/npm,target=/opt/npm \
+            apk add --no-cache --virtual .patch patch && \
+            node /opt/npm/bin/npm-cli.js install --omit=dev --ignore-scripts --no-save --no-audit --no-fund --loglevel=error && \
+            patch -p1 < patches/baileys-voip+0.1.3.patch && \
+            apk del .patch
+        USER node

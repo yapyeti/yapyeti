@@ -10,6 +10,10 @@ notice in each file that was modified.
 
 ## Modified files without a notice inside
 
+- `Docker/image/licenses/alpine/openssl.txt` (from `LICENSE`)
+- `Docker/image/licenses/libvips/highway.txt` (from `LICENSE`)
+- `Docker/image/licenses/libvips/uhdr.txt` (from `LICENSE`)
+- `Docker/image/licenses/npm/aws-sdk.txt` (from `LICENSE`)
 - `NOTICE`
 - `grafana-dashboard.json.example`
 - `package-lock.json`

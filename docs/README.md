@@ -9,7 +9,7 @@ The ones of `guides/` go step by step: what you need, what you should see after 
 
 | I want to | Guide |
 |---|---|
-| Install it | [Install it with Docker](../README.md#install-it-with-docker), or [without it](../README.md#without-docker) |
+| Install it | [With the published image](../README.md#install-it-without-building) (and [its calls](docker.md#calls)), [building it](../README.md#install-it-with-docker), or [without Docker](../README.md#without-docker) |
 | Link a number | [Link a number](guides/link-a-number.md), with a QR code or with a code of eight characters |
 | Send and receive messages | [Send and receive messages](guides/send-and-receive.md) |
 | Receive events on my server | [Receive events on your server](guides/receive-events.md) |
@@ -21,7 +21,7 @@ The ones of `guides/` go step by step: what you need, what you should see after 
 | Give it to an AI | [The WhatsApp of YapYeti for an AI](../tools/mcp-server/README.md): it reads one account, and writes only to whom you allow |
 | Come from Evolution API | [Move from Evolution API](from-evolution-api.md): copy, steps, check and way back |
 | Put it in production | [Put it in production](production.md): the keys, the network, the copies and the limits |
-| Update it, or go back | [Update](operations.md#update) |
+| Update it, or go back | [With the published image](docker.md#update), or [with your own build](operations.md#update) |
 
 - **Something does not work**: look for the message in [Problems and what to do](troubleshooting.md).
 - **You want to change the code**: [CONTRIBUTING](../CONTRIBUTING.md) sets it up, and

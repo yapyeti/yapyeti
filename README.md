@@ -27,11 +27,37 @@ official API is the way that Meta supports, and it charges for messages.
 **Coming from Evolution API?** Do not follow the installation below: read [Move from Evolution API](docs/from-evolution-api.md)
 first. Two servers must never use the same session.
 
+## Install it without building
+
+You need OpenSSL, curl and Docker with Compose 2.24.4 or later, on an x86-64 computer. Docker downloads a published
+image: nothing is compiled. On ARM64, such as a Raspberry Pi, [build it](#install-it-with-docker). It is for PostgreSQL, which the file below starts for you.
+
+```bash
+openssl version &&
+mkdir yapyeti &&
+cd yapyeti &&
+curl -fsSL -o docker-compose.yaml https://github.com/yapyeti/yapyeti/releases/latest/download/docker-compose.yaml &&
+curl -fsSL -o .env https://github.com/yapyeti/yapyeti/releases/latest/download/env.example &&
+chmod 600 .env &&
+sed -i.bak \
+  -e "s/^AUTHENTICATION_API_KEY=$/AUTHENTICATION_API_KEY=$(openssl rand -hex 32)/" \
+  -e "s/^POSTGRES_PASSWORD=$/POSTGRES_PASSWORD=$(openssl rand -hex 32)/" .env &&
+rm .env.bak &&
+docker compose up -d --wait &&
+curl http://localhost:8080
+```
+
+The answer says `Welcome to YapYeti, it is working!`. The first command that fails stops the rest: if it was a download, run
+`cd ..`, delete the `yapyeti` folder and run the block again; later, run only `docker compose up -d --wait`. Then go to [Send your first message](#send-your-first-message). **Calls
+are not in the image**: see [Calls](docs/docker.md#calls). To update, to go back, or if you already built your own, see
+[Docker](docs/docker.md). If an Evolution API already runs on this computer, do not run this: both use port 8080 and the network
+`evolution-net`.
+
 ## Install it with Docker
 
-You need Git, OpenSSL and Docker with Compose 2.24.4 or later. Install Docker as [its guide](https://docs.docker.com/engine/install/)
+This one builds the image from the code, on your computer. You need Git, OpenSSL and Docker with Compose 2.24.4 or later. Install Docker as [its guide](https://docs.docker.com/engine/install/)
 says. On Linux, if it answers `permission denied`, add your user to the `docker` group and log in again. On Windows, do everything
-inside WSL. The image is built on your computer: the first time takes several minutes and about 4 GB of free memory for Docker.
+inside WSL. The image is built on your computer: the first time takes about 15 minutes on four cores and about 4 GB of free memory for Docker.
 
 If an Evolution API already runs on this computer, stop here: both use port 8080 and the network `evolution-net`.
 

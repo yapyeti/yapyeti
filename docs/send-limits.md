@@ -76,7 +76,7 @@ built-in bots. The API sends the stanzas of WhatsApp Web (public code of 2026-12
    10 seconds while it lasts.
 4. `paused`, and offline (`unavailable`), also when the send fails or is cancelled.
 
-WhatsApp stopped showing the notices that carry a `from` attribute, which Baileys 7.3.0 adds. Our patch removes it.
+WhatsApp stopped showing the notices that carry a `from` attribute, which Baileys adds. Our patch removes it.
 Seen on a real iPhone on 2026-12-22 by sending these stanzas by hand, both to the LID and to the number.
 
 WhatsApp does not answer these notices, so a successful request does not prove that the phone showed them.

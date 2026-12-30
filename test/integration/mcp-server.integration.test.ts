@@ -1,6 +1,6 @@
 import { Client } from '@modelcontextprotocol/client';
 import { StdioClientTransport } from '@modelcontextprotocol/client/stdio';
-import { ChildProcess, execFileSync, spawn, spawnSync } from 'child_process';
+import { ChildProcess, execFile, execFileSync, spawn, spawnSync } from 'child_process';
 import { once } from 'events';
 import {
   chmodSync,
@@ -14,7 +14,8 @@ import {
   writeFileSync,
 } from 'fs';
 import { tmpdir } from 'os';
-import { basename, join } from 'path';
+import { basename, dirname, join, resolve } from 'path';
+import { promisify } from 'util';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { WebSocketServer } from 'ws';
 
@@ -165,10 +166,10 @@ function added(more: Record<string, string> = {}) {
   return { command: node, args, env: { PATH: process.env.PATH, HOME: join(folder, 'home'), ...env, ...more } };
 }
 
-async function start(more?: Record<string, string>) {
+async function start(more?: Record<string, string>, program?: { command: string; args: string[] }) {
   const client = new Client({ name: 'tests', version: '1.0.0' });
   clients.push(client);
-  await client.connect(new StdioClientTransport({ ...added(more), stderr: 'ignore' }));
+  await client.connect(new StdioClientTransport({ ...added(more), ...program, stderr: 'ignore' }));
   return async (name: string, input: Record<string, unknown> = {}) => {
     const { content, isError } = await client.callTool({ name, arguments: input });
     return { text: (content as { text: string }[])[0].text, isError: isError === true };
@@ -283,4 +284,55 @@ describe('with the order of the guide', () => {
     ]);
     expect(log).not.toContain(instanceKey);
   });
+});
+
+describe('as the package of npm', () => {
+  it('installs in an empty folder with its license, and does the same', async () => {
+    const project = join(folder, 'project');
+    mkdirSync(project);
+    writeFileSync(join(project, 'package.json'), '{}');
+    for (const one of ['LICENSE', 'NOTICE', 'TRADEMARKS.md']) cpSync(one, join(folder, one));
+    // Without blocking: meanwhile the simulated WhatsApp closes its idle connections, and this process has to see it.
+    const run = promisify(execFile);
+    for (const cwd of ['sdk/typescript', here])
+      await run('npm', ['pack', '--silent', '--pack-destination', project], { cwd });
+    const packages = readdirSync(project).filter((name) => name.endsWith('.tgz'));
+    expect(packages).toHaveLength(2);
+    // Without the network, what they depend on comes from this repository.
+    const others = ['zod', '@modelcontextprotocol/core', '@modelcontextprotocol/server', '@opentelemetry/api'];
+    const all = [...packages.map((name) => `./${name}`), ...others.map((name) => resolve('node_modules', name))];
+    await run('npm', ['install', '--offline', '--install-links', '--no-audit', '--no-fund', ...all], {
+      cwd: project,
+    });
+
+    const installed = join(project, 'node_modules/@yapyeti/mcp-server');
+    expect(readdirSync(installed).sort()).toEqual([
+      'LICENSE',
+      'NOTICE',
+      'README.md',
+      'TRADEMARKS.md',
+      'dist',
+      'package.json',
+    ]);
+    for (const one of ['LICENSE', 'NOTICE', 'TRADEMARKS.md'])
+      expect(readFileSync(join(installed, one), 'utf8')).toBe(readFileSync(one, 'utf8'));
+    // A path of this repository does not exist where it is installed.
+    const { dependencies, private: isPrivate } = JSON.parse(readFileSync(join(installed, 'package.json'), 'utf8'));
+    expect(Object.values(dependencies).filter((version) => !/^\d+\.\d+\.\d+$/.test(version as string))).toEqual([]);
+    expect(dependencies['@yapyeti/sdk']).toBe(JSON.parse(readFileSync('sdk/typescript/package.json', 'utf8')).version);
+    expect(isPrivate).toBeUndefined();
+
+    await control(WHATSAPP_PORT, 'reset', {});
+    const command = join(project, 'node_modules/.bin/yapyeti-mcp-server');
+    const settings = {
+      YAPYETI_SEND_TO: OWNER,
+      YAPYETI_SENT_LOG: join(folder, 'package.jsonl'),
+      // The command takes the Node of the PATH.
+      PATH: `${dirname(node)}:${process.env.PATH}`,
+    };
+    const call = await start(settings, { command, args: [] });
+    expect(await readChat(call, 'mallory')).toHaveLength(1);
+    expect(await call('send_text', { number: OWNER, text: 'From the package' })).toMatchObject({ isError: false });
+    expect(await recipients()).toEqual([`${OWNER}@s.whatsapp.net`]);
+  }, 120_000);
 });

@@ -6,6 +6,8 @@ const read = (file: string) => readFileSync(file, 'utf8');
 const composeFiles = [
   'docker-compose.yaml',
   'docker-compose.dev.yaml',
+  'docker-compose.image.yaml',
+  'docker-compose.calls.yaml',
   ...(readdirSync('Docker', { recursive: true }) as string[])
     .filter((file) => /\.ya?ml$/.test(file))
     .map((file) => `Docker/${file}`),
@@ -17,6 +19,10 @@ const dockerfiles = [
     (readdirSync(folder, { recursive: true }) as string[]).map((file) => `${folder}/${file}`),
   ),
 ].filter((file) => /(^|\/)[^/]*Dockerfile[^/]*$/.test(file) && !/node_modules\/|\.dockerignore$/.test(file));
+const stageOf = (file: string, name: string) =>
+  read(file)
+    .split(/^FROM /m)
+    .find((stage) => stage.split('\n')[0].endsWith(` AS ${name}`));
 /** The last stage, which is the image. */
 const finalStage = (file: string) =>
   read(file)
@@ -114,7 +120,7 @@ describe('the files used to install', () => {
   });
 
   it('the image of the API leaves out the development dependencies, and what is copied by folder has no .env', () => {
-    const [, builder, final] = read('Dockerfile').split(/^FROM /m);
+    const [builder, final] = [stageOf('Dockerfile', 'builder'), finalStage('Dockerfile')];
     const prune = builder.indexOf('\nRUN npm prune --omit=dev');
 
     expect(prune).toBeGreaterThan(builder.indexOf('npm run build'));
@@ -262,6 +268,119 @@ describe('the files used to install', () => {
   });
 });
 
+describe('the published image', () => {
+  const { version } = JSON.parse(read('package.json'));
+  const image = `ghcr.io/yapyeti/yapyeti:${version}`;
+  /** A compose file without its comments, to compare what it does. */
+  const settings = (file: string) => read(file).replace(/^ *#.*\n/gm, '');
+
+  it('is what docker-compose.image.yaml installs, in the version of this repository', () => {
+    const api = settings('docker-compose.image.yaml').split(/^ {2}redis:/m)[0];
+
+    expect(api).toContain(`    image: ${image}\n`);
+    expect(api).not.toMatch(/^ {4}build:/m);
+  });
+
+  // What one install has and the other lacks would be lost by whoever moves from one to the other: a volume, a network.
+  it('is installed with the same services, volumes and networks as a build, with its other images fixed', () => {
+    const built = settings('docker-compose.yaml').replace(/^ {4}build:\n(?: {6}.*\n)+/m, '    image: api\n');
+    const installed = settings('docker-compose.image.yaml')
+      .replace(`image: ${image}`, 'image: api')
+      .replace(/@sha256:[0-9a-f]{64}$/gm, '');
+
+    expect(installed).toBe(built);
+    expect(read('docker-compose.image.yaml').match(/^ {4}image: \w+:[\w.-]+@sha256:[0-9a-f]{64}$/gm)).toHaveLength(2);
+  });
+
+  it('gets the calls on the machine of who wants them, from the same version and with the patch of the lock', () => {
+    const calls = read('docker-compose.calls.yaml');
+    const lock = JSON.parse(read('package-lock.json')).packages['node_modules/baileys-voip'].version;
+
+    expect(calls).toContain(`        FROM ${image}\n`);
+    expect(calls).toContain(`    image: yapyeti-with-calls:${version}\n`);
+    expect(calls).toContain('    pull_policy: build\n');
+    // The patch keeps an incoming call from changing whom an account takes each contact for.
+    expect(calls).toContain(`patch -p1 < patches/baileys-voip+${lock}.patch`);
+    expect(existsSync(`patches/baileys-voip+${lock}.patch`)).toBe(true);
+    expect(finalStage('Dockerfile')).toMatch(/^COPY --from=builder \/evolution\/patches \.\/patches$/m);
+  });
+
+  // The image has neither of the two commands that its layer of calls runs.
+  it('lends npm to the layer of the calls, and installs patch before using it', () => {
+    const calls = read('docker-compose.calls.yaml');
+    const [, node] = /^ARG NODE_IMAGE=(\S+)$/m.exec(read('Dockerfile'));
+
+    expect(calls).toContain(`        FROM ${node} AS npm\n`);
+    expect(calls).toContain('from=npm,source=/usr/local/lib/node_modules/npm,target=/opt/npm');
+    expect(calls).toContain('node /opt/npm/bin/npm-cli.js install --omit=dev');
+    expect(calls).toMatch(/apk add [^&]*\bpatch\b[^&]*&&[\s\S]*\bpatch -p1 </);
+  });
+
+  // The tar that npm carries has known flaws that no release of npm fixes yet.
+  it('starts without npm, which it does not carry, and takes the security fixes of Alpine', () => {
+    const final = finalStage('Dockerfile');
+
+    expect(final).toMatch(/^RUN npm uninstall -g npm corepack && rm -rf \/opt\/yarn-\*/m);
+    expect(final).toMatch(/^RUN apk update && apk upgrade && /m);
+    expect(/^ENTRYPOINT .*$/m.exec(final)?.[0]).toMatch(/&& exec node .* dist\/main\.js" \]$/);
+    expect(read('Docker/scripts/deploy_database.sh')).toContain(
+      'PRISMA_MIGRATIONS_DIR=$migrations prisma migrate deploy',
+    );
+    expect(final).toMatch(/^ENV PATH=\/evolution\/node_modules\/\.bin:\$PATH$/m);
+  });
+
+  it('leaves the packages of the calls out before the last stage, so they do not travel inside', () => {
+    const [builder, final] = [stageOf('Dockerfile', 'builder'), finalStage('Dockerfile')];
+
+    expect(builder).toMatch(/rm -rf node_modules\/baileys-voip node_modules\/node-datachannel node_modules\/@node-datachannel/);
+    // Deleted in the last stage, they would still be in the layer that copied them.
+    expect(final).not.toMatch(/rm -rf .*node_modules/);
+    expect(read('Dockerfile')).toMatch(/^ARG INCLUDE_CALLS=true$/m);
+    expect(read('.github/workflows/publish_ghcr_image.yml').match(/build-args: INCLUDE_CALLS=false$/gm)).toHaveLength(2);
+  });
+
+  it('is published only for x86-64, the one that it has been started on, and the guide says so', () => {
+    const publish = read('.github/workflows/publish_ghcr_image.yml');
+
+    expect([...publish.matchAll(/^ +platforms: (\S+)$/gm)].map(([, platforms]) => platforms)).toEqual(['linux/amd64']);
+    expect(read('README.md')).toContain('on an x86-64 computer');
+    expect(read('docs/docker.md')).toContain('| Computer | x86-64 | x86-64 or ARM64 |');
+  });
+
+  it('carries its own FFmpeg, without GPL parts, and the texts of the licences', () => {
+    const ffmpeg = stageOf('Dockerfile', 'ffmpeg');
+    const final = finalStage('Dockerfile');
+
+    expect(ffmpeg).not.toMatch(/--enable-gpl|--enable-nonfree|--enable-libx26/);
+    expect(final).not.toMatch(/apk add .*\bffmpeg\b/);
+    expect(final).toMatch(/^COPY --from=ffmpeg \/out\/ffmpeg \/usr\/local\/bin\/ffmpeg$/m);
+    for (const folder of ['./licenses/texts', './licenses/SOURCES.md', './licenses/ffmpeg', './licenses/npm.md'])
+      expect(final).toMatch(new RegExp(`^COPY .* ${folder.replaceAll('.', '\\.')}$`, 'm'));
+  });
+
+  it('has no guide that runs inside it what it does not carry', () => {
+    const guides = ['README.md', ...(readdirSync('docs', { recursive: true }) as string[]).map((file) => `docs/${file}`)];
+    const tool = '(npm|npx|yarn|corepack)\\b';
+    const inside = new RegExp(`--entrypoint[ =]${tool}|docker compose (exec|run) [^\\n]*\\bapi ${tool}`);
+    const asked = guides
+      .filter((file) => file.endsWith('.md'))
+      // A command goes on in the next line after a backslash.
+      .filter((file) => inside.test(read(file).replace(/\\\n\s*/g, ' ')));
+
+    expect(asked).toEqual([]);
+  });
+});
+
+describe('the image of the LiveKit bridge', () => {
+  it('is pinned, to the version of Node of the main one', () => {
+    const [, version] = /^ARG NODE_IMAGE=node:([\d.]+)-alpine/m.exec(read('Dockerfile'));
+
+    expect(read('tools/voip-livekit-bridge/Dockerfile')).toMatch(
+      new RegExp(`^FROM node:${version.replaceAll('.', '\\.')}-bookworm-slim@sha256:[0-9a-f]{64}$`, 'm'),
+    );
+  });
+});
+
 describe('the automation of the repository', () => {
   const workflows = readdirSync('.github/workflows').map((file) => read(`.github/workflows/${file}`));
   const publish = read('.github/workflows/publish_ghcr_image.yml');
@@ -324,7 +443,7 @@ describe('who gets the notices of the people that use it', () => {
 
     expect({ name, version, license }).toEqual({
       name: 'yapyeti',
-      version: '3.2.0',
+      version: '3.2.1',
       license: 'SEE LICENSE IN LICENSE',
     });
     expect(lock).toMatchObject({ name, version, packages: { '': { name, version, license } } });

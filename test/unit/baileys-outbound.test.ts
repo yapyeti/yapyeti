@@ -70,6 +70,7 @@ function fakeService() {
     logger: { log: vi.fn(), error: vi.fn(), verbose: vi.fn(), warn: vi.fn(), info: vi.fn() },
     localSettings: {},
     client: { waUploadToServer: vi.fn(async () => ({ mediaUrl: 'https://mmg.whatsapp.net/x', directPath: '/x' })) },
+    baileysCache: { get: vi.fn(), set: vi.fn() },
   });
   return service;
 }
